@@ -529,8 +529,9 @@ def _count(folder: Path) -> int:
 
 
 def memory_folders() -> list[tuple[Path, int, bool]]:
-    """Existing folders that hold memory notes: (folder, how many notes, inside our own folder)."""
+    """Existing folders that hold memory notes: (folder, how many notes, forgotten ones too, inside our own folder)."""
     from .settings import default_data_dir, load
+    from .trash import FOLDER
 
     try:
         folders = [load(config.load_settings()).data_dir]
@@ -543,7 +544,7 @@ def memory_folders() -> list[tuple[Path, int, bool]]:
     for folder in folders:
         if folder.is_dir():
             try:
-                count = _count(folder)
+                count = _count(folder) + sum(1 for _ in (folder / FOLDER).rglob("*.md"))
             except OSError:
                 count = 0
             found.append((folder, count, folder.is_relative_to(own)))

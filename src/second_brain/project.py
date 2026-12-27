@@ -183,8 +183,10 @@ def _memory(data: dict) -> tuple[str | None, list[str]]:
 def parse(data: bytes) -> dict:
     """The project file's tables. ValueError when it is not one worth reading."""
     text = data.decode("utf-8-sig")
-    if len(data) > MAX_BYTES or any(line.count(".") > MAX_DOTS for line in text.splitlines()):
+    if len(data) > MAX_BYTES:
         raise ValueError("it is too large")
+    if any(line.count(".") > MAX_DOTS for line in text.splitlines()):
+        raise ValueError("a line has too many dots")
     return tomllib.loads(text)
 
 

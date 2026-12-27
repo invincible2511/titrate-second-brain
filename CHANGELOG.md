@@ -14,6 +14,10 @@ Notable changes to Titrate Second Brain. The format follows [Keep a Changelog](h
 - On Windows, a `.git` file that points to another computer is no longer followed, unless you list its folder under `trusted_projects`. The `\??\UNC\` way to write a network path is now recognised as one. Either could have made Windows send your sign-in to that computer.
 - `second-brain forget` shows file names without control characters.
 
+### Fixed
+
+- Uninstall counts forgotten notes too when it says how many notes it would delete.
+
 ## [0.1.0] - 2026-12-27
 
 The first release. The memory that was built and tested inside [Titrate](https://github.com/invincible2511/titrate) is now a program of its own.

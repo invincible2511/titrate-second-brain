@@ -92,7 +92,7 @@ def _render_table(lines: list[str], table: dict, path: list[str]) -> None:
 def render_settings(settings: dict) -> str:
     """TOML for the settings: strings, numbers, booleans, lists of those, and tables of all these (such as
     [memory]). Raises SettingsError otherwise."""
-    lines = [f"# {product.TITLE} settings. Read by the recall hook and the MCP server.", ""]
+    lines = [f"# {product.TITLE} settings. Read by the hooks and the MCP server.", ""]
     _render_table(lines, settings, [])
     return chr(10).join(lines) + chr(10)
 
