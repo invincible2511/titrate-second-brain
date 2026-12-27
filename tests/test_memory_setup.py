@@ -6,9 +6,16 @@ import tomllib
 
 import pytest
 
-from second_brain import cli, config, doctor, settings
+from second_brain import cli, config, doctor, product, settings
 from second_brain.settings import GLOBAL, Exclude
 from second_brain.store import Store
+
+
+@pytest.fixture(autouse=True)
+def off_until_asked_for(request, monkeypatch):
+    # As Titrate runs this engine; the tests at the end cover this package, where the second brain starts on.
+    if "starts_on" not in request.node.name:
+        monkeypatch.setattr(product, "ON", False)
 
 
 def saved() -> dict:
@@ -170,8 +177,10 @@ def test_doctor_says_memory_is_off():
 
 def test_doctor_shows_notes_folder_and_index_health(make_cfg):
     cfg = make_cfg()
-    assert "index not built yet" in doctor.render_memory(doctor.memory_report())
+    assert "no notes yet" in doctor.render_memory(doctor.memory_report())
     assert not cfg.data_dir.exists()  # doctor only reads
+    (cfg.data_dir / "notes").mkdir(parents=True)
+    assert "index not built yet" in doctor.render_memory(doctor.memory_report())
     s = Store(cfg)
     s.write(GLOBAL, "One", "wombat", {})
     s.write(GLOBAL, "Two", "wombat", {})
@@ -272,3 +281,23 @@ def test_windows_network_path_globs_keep_their_leading_double_slash():
     assert ex.patterns == ["//nas/share/notes/drafts/**", "//nas/share/old/**"]
     assert ex.match(None, r"\\nas\share\notes\drafts\a.md") and ex.match(None, r"\\NAS\share\old\b.md")
     assert not ex.match(None, r"\\nas\share\notes\a.md")
+
+
+# This package starts on
+
+def test_the_second_brain_starts_on_and_off_is_remembered(capsys):
+    assert settings.load().enabled and not config.settings_path().exists()
+    assert "no notes yet" in doctor.render_memory(doctor.memory_report())
+    assert cli.main(["on"]) == 0
+    assert not config.settings_path().exists()   # nothing to change
+    assert cli.main(["off"]) == 0
+    assert saved() == {"memory": {"enabled": False}} and not settings.load().enabled
+    assert cli.main(["check"]) == 1 and "second-brain on" in capsys.readouterr().err
+    assert cli.main(["on"]) == 0 and settings.load().enabled
+
+
+def test_starts_on_the_hook_is_silent_without_notes():
+    event = json.dumps({"prompt": "which kafka clients version should billing use", "session_id": "s"})
+    out = subprocess.run([sys.executable, "-m", "second_brain", "hook", "claude-code"], input=event, capture_output=True,
+                         text=True, check=True)
+    assert out.stdout == "" and out.stderr == "" and not settings.load().data_dir.exists()

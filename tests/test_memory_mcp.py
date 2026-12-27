@@ -356,6 +356,7 @@ def test_lean_tool_arguments(make_cfg):
 
 def test_doctor_shows_what_the_tools_cost_and_it_stays_small(make_cfg):
     pytest.importorskip("mcp")
+    make_cfg(enabled=False)
     assert doctor.report()["token_costs"] == {}   # off: the server offers no tools
     make_cfg()
     report = doctor.report()

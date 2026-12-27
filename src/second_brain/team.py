@@ -1,4 +1,4 @@
-"""Team notes: Markdown files a team keeps in its repository, named by `[memory] notes` in the project titrate.toml.
+"""Team notes: Markdown files a team keeps in its repository, named by `[memory] notes` in the project file.
 
 Each clone is its own namespace, `team:<hash of the project folder>`: short, with no local path, and never mixed
 with another clone's notes (or another branch's versions of them). Committed notes never hold an id: a team write
@@ -22,10 +22,10 @@ from typing import NamedTuple
 from .config import settings_path
 from .files import write_atomic
 from .project import (
-    PROJECT_FILE,
     ProjectError,
     _is_link,
     _same_file,
+    file_in,
     find_project,
     notes_folder,
     notes_setting,
@@ -88,7 +88,7 @@ def from_root(root: Path, namespace: str | None = None) -> Team | None:
     """The team a registered project folder declares now; None when it declares none any more (no project file, no
     key, not a folder), so its rows go. Raises OSError while that cannot be told (a project file that cannot be read,
     a share offline), so its rows stay."""
-    path = root / PROJECT_FILE
+    path = file_in(root)
     try:
         if _same_file(path, settings_path()):
             return None

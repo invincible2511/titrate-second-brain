@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from . import product
 from .config import load_settings
 from .files import cache_dir, write_atomic
 
@@ -49,8 +50,8 @@ def _remember(cache: Path, session: str, choose: Callable[[set[str]], list[str]]
 def _start_recall(prompt: str, folder: str, deadline: float) -> Callable[[], list[tuple[str, str, str]]]:
     """Searches the notes in a thread while the hook goes on. The search and sqlite3 are imported only when memory
     and recall are on, so every other prompt costs nothing extra."""
-    memory = load_settings().get("memory")
-    if (not isinstance(memory, dict) or memory.get("enabled") is not True or memory.get("recall", True) is not True
+    memory = load_settings().get("memory", {})
+    if (not isinstance(memory, dict) or memory.get("enabled", product.ON) is not True or memory.get("recall", True) is not True
             or len(prompt.split()) < 3):
         return list
     import threading

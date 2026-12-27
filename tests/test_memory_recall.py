@@ -402,8 +402,9 @@ def test_recall_on_and_off_change_only_the_recall_line(cfg, capsys, tmp_path):
 
 
 def test_recall_on_while_memory_is_off_says_when_it_starts(capsys):
+    config.save_settings({"memory": {"enabled": False}})
     assert cli.main(["recall", "off"]) == 0
-    assert config.load_settings() == {"memory": {"recall": False}}
+    assert config.load_settings() == {"memory": {"enabled": False, "recall": False}}
     assert cli.main(["recall", "on"]) == 0
     assert "starts when memory does" in capsys.readouterr().out
 

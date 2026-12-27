@@ -4,7 +4,7 @@
 
 **A local second brain for Claude Code, Codex and other AI agents.** Your notes stay on your computer as plain Markdown files, and your AI tools can search, read and add to them through MCP. No cloud, no account, no telemetry.
 
-> **Status: in development, not ready to install.** The memory engine has moved here from [Titrate](https://github.com/invincible2511/titrate); setup and the guides come next. Until the first release, use the same features inside Titrate, as below.
+> **Status: in development, not ready to install.** The memory engine has moved here from [Titrate](https://github.com/invincible2511/titrate); setup works, and the guides come next. Until the first release, use the same features inside Titrate, as below.
 
 ## What works today, in Titrate
 

@@ -40,3 +40,5 @@ jobs:
           VIRTUAL_ENV="$RUNNER_TEMP/clean" uv pip install dist/*.whl
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/clean/bin/second-brain" --version | grep -E "^second-brain [0-9]"
+      - name: End-to-end scenarios in a throwaway home folder, beside the released Titrate
+        run: uv run --no-project --python 3.12 python tools/e2e.py "$(ls "$PWD"/dist/*.whl)" "$RUNNER_TEMP/e2e" --titrate 0.8.0

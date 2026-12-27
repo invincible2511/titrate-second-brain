@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -26,6 +27,14 @@ def config_dir() -> Path:
 
 def settings_path() -> Path:
     return config_dir() / product.SETTINGS
+
+
+def manifest_path() -> Path:
+    return config_dir() / "installed.json"
+
+
+def backups_dir() -> Path:
+    return config_dir() / "backups"
 
 
 def load_settings(strict: bool = False) -> dict:
@@ -130,6 +139,21 @@ def set_flag(text: str | None, table: str, key: str, on: bool | int) -> str:
     if not same:
         raise ValueError(f"could not change only the {key} line; edit it by hand: {key} = {value} under [{table}]")
     return new
+
+
+def load_manifest() -> dict:
+    try:
+        data = json.loads(manifest_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"changes": []}
+    changes = data.get("changes") if isinstance(data, dict) else None
+    return {"changes": [c for c in changes if isinstance(c, dict)] if isinstance(changes, list) else []}
+
+
+def save_manifest(manifest: dict) -> None:
+    path = manifest_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(path, json.dumps(manifest, indent=2))
 
 
 def parse_trusted(value) -> tuple[list[Path], list[str]]:

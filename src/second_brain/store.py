@@ -25,7 +25,7 @@ from pathlib import Path
 from . import namespaces as nsmod
 from . import notes, team, usage
 from .locks import _lock, _unlock, file_lock  # noqa: F401  (file_lock is imported from here too)
-from .project import _is_link
+from .project import _is_link, file_in
 from .query import fts_query, hidden_rule, in_list
 from .settings import GLOBAL, SKIP_DIRS, Config, Exclude, safe_name, shown, source_key
 
@@ -540,7 +540,7 @@ class Store:
                 if root in registry:
                     unsure.add(registry[root])
                     held[root] = registry[root]
-                    warnings.append((registry[root], _err(root / team.PROJECT_FILE, e)))
+                    warnings.append((registry[root], _err(file_in(root), e)))
                 continue
             if t:
                 teams.append(t)

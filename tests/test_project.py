@@ -29,6 +29,15 @@ def test_the_nearest_project_file_wins(repo):
     assert project.find_project(repo) == (repo / "titrate.toml").resolve()
 
 
+def test_our_own_file_name_counts_before_titrates(repo):
+    write(repo / "titrate.toml", '[memory]\nnotes = "theirs"\n')
+    assert project.read_notes(project.find_project(repo)) == "theirs"
+    write(repo / "second-brain.toml", '[memory]\nnotes = "ours"\n')
+    assert project.read_notes(project.find_project(repo)) == "ours" and project.file_in(repo) == repo / "second-brain.toml"
+    write(repo / "sub" / "titrate.toml", '[memory]\nnotes = "nearer"\n')
+    assert project.read_notes(project.find_project(repo / "sub")) == "nearer"
+
+
 def test_no_project_file_is_none(repo):
     assert project.find_project(repo) is None
 
@@ -65,7 +74,7 @@ def test_a_file_at_a_drive_root_is_never_looked_at(repo, monkeypatch):
     looked, real = [], os.stat
     monkeypatch.setattr(project.os, "stat", lambda p, *a, **k: looked.append(Path(p)) or real(p, *a, **k))
     assert project.find_project(repo) is None
-    files = [p for p in looked if p.name == project.PROJECT_FILE]
+    files = [p for p in looked if p.name == 'titrate.toml']
     assert files and all(p.parent.parent != p.parent for p in files)   # never <root>/titrate.toml
 
 

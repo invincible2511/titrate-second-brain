@@ -28,6 +28,10 @@ def display_path(path: Path | str) -> str:
     return "~" + text[len(home):] if at_boundary and os.path.normcase(head) == os.path.normcase(home) else text
 
 
+def notes_text(count: int) -> str:
+    return f"{count:,} note{'s' * (count != 1)}"
+
+
 def cache_dir() -> Path:
     if os.name == "nt":
         base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")

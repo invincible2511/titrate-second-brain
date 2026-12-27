@@ -11,6 +11,8 @@ import re
 import urllib.parse
 from pathlib import Path
 
+from . import product
+
 GLOBAL = "global"
 SKIP_DIRS = {"node_modules", ".git", "__pycache__"}
 WINDOWS = os.name == "nt"
@@ -363,14 +365,14 @@ def load(settings: dict | None = None) -> Config:
     for key in ("data_dir", "backup_dir"):
         if key in raw and not isinstance(raw[key], str):
             raise ValueError(f"memory.{key} must be a string")
-    for key, default in (("enabled", False), ("recall", True)):
+    for key, default in (("enabled", product.ON), ("recall", True)):
         if not isinstance(raw.get(key, default), bool):
             raise ValueError(f"memory.{key} must be true or false")
     return Config(
         data_dir=_path(raw["data_dir"]) if raw.get("data_dir") else default_data_dir().resolve(),
         backup_dir=_path(raw["backup_dir"]) if raw.get("backup_dir") else None,
         projects=projects,
-        enabled=raw.get("enabled", False),
+        enabled=raw.get("enabled", product.ON),
         recall=raw.get("recall", True),
         min_free_gb=number("min_free_gb", 5),
         warn_free_gb=number("warn_free_gb", 15),

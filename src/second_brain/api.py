@@ -60,7 +60,7 @@ class Memory:
               type: str | None = None, owner: str | None = None, supersedes: list[str] | None = None,
               tags: list[str] | None = None, description: str | None = None, team: bool = False) -> dict:
         """Save a new note in the current project, in global with global_note, or with team in the team notes
-        folder the project's titrate.toml names, for the user to review and commit. Never edits or deletes."""
+        folder the project file names, for the user to review and commit. Never edits or deletes."""
         if team and (global_note or not project_dir):
             raise ValueError("a team note needs project_dir and cannot also be a global note")
         if not global_note and not project_dir:
@@ -92,10 +92,10 @@ def team_of(project_dir: str) -> team.Team:
     try:
         shared = team.find(nsmod.project_dir(project_dir))
     except ProjectError as e:
-        raise ValueError(f"{e}; fix it in the project's {team.PROJECT_FILE}") from None
+        raise ValueError(f"{e}; fix it in the project file") from None
     if shared is None:
         raise ValueError(f"this project has no team notes folder: add [memory] notes = \"docs/notes\" to the "
-                         f"{team.PROJECT_FILE} at its root, or write without team")
+                         f"{product.PROJECT} at its root, or write without team")
     return shared
 
 

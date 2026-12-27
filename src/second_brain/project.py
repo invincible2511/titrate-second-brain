@@ -1,4 +1,5 @@
-"""The project file: titrate.toml at a project's root, whose [memory] table names the notes a team shares.
+"""The project file: second-brain.toml or titrate.toml at a project's root, whose [memory] table names the notes a team
+shares.
 
 A cloned repository is untrusted input. The file is only parsed, never run, and a file that cannot be read counts as no
 file at all. The hook reads it on every prompt, so this module stays cheap to import and to call.
@@ -13,10 +14,10 @@ import time
 import tomllib
 from pathlib import Path
 
-from . import owner
+from . import owner, product
 from .config import settings_path, trusted_projects
 
-PROJECT_FILE = "titrate.toml"
+PROJECT_FILES = ("second-brain.toml", "titrate.toml")   # in one folder the first that exists counts
 MAX_BYTES = 64 * 1024
 MAX_IDS = 64   # bounds the work a hostile file causes on every prompt
 
@@ -109,24 +110,24 @@ def _walk(start: Path, report: bool) -> tuple[Path | None, list[tuple[Path, str]
         root = folder.parent == folder
         if (root or above) and not report:
             break
-        path = folder / PROJECT_FILE
-        try:
-            st = os.stat(path)
-        except (OSError, ValueError):
-            st = None
-        if st and stat.S_ISREG(st.st_mode) and not _same_file(path, own):
-            why = AT_ROOT if root else ABOVE_HOME if above else _verdict(start, folder, path, st)
-            if why is None:
-                return path, skipped
-            skipped.append((path, why))
-            if why == PAST_MOUNT and not report:
-                break   # every folder further up is past it too
+        for path in (folder / name for name in PROJECT_FILES):
+            try:
+                st = os.stat(path)
+            except (OSError, ValueError):
+                continue
+            if stat.S_ISREG(st.st_mode) and not _same_file(path, own):
+                why = AT_ROOT if root else ABOVE_HOME if above else _verdict(start, folder, path, st)
+                if why is None:
+                    return path, skipped
+                skipped.append((path, why))
+                if why == PAST_MOUNT and not report:
+                    return None, skipped   # every folder further up is past it too
         above = above or folder == home
     return None, skipped
 
 
 def find_project(start: Path) -> Path | None:
-    """The nearest titrate.toml at or above start that is not the user's own settings file. Anyone may create files
+    """The nearest project file at or above start that is not the user's own settings file. Anyone may create files
     in a shared folder above a project (C:\\, /tmp, a network mount), so, as for a .git folder, the walk stops at
     the home folder (whose own file applies), and never uses a file at a drive, file system or share root or past a
     mount point (one at the mount point itself applies). A file counts only when this user owns it and its folder,
@@ -135,9 +136,14 @@ def find_project(start: Path) -> Path | None:
 
 
 def skipped_projects(start: Path) -> list[tuple[Path, str]]:
-    """The titrate.toml files find_project passes over from start, nearest first, each with why. For people only:
+    """The project files find_project passes over from start, nearest first, each with why. For people only:
     it also looks above where find_project stops."""
     return _walk(start, report=True)[1]
+
+
+def file_in(folder: Path) -> Path:
+    """The project file of this folder, whether it exists or not."""
+    return next((path for name in PROJECT_FILES if (path := folder / name).exists()), folder / product.PROJECT)
 
 
 def _notes_rel(value) -> str | None:

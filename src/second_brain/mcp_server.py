@@ -1,6 +1,6 @@
 """The notes as an MCP server: any AI tool that speaks MCP can search, read and add to them.
 
-Five small tools keep the standing cost low. Install with `pip install "titrate-second-brain[mcp]"` and run
+Five small tools keep the standing cost low. Run
 `second-brain mcp` (stdio), or `second-brain mcp --http` for one server that every AI tool on this machine shares.
 """
 

@@ -17,7 +17,7 @@ def test_the_version_is_the_package_version(capsys):
     assert capsys.readouterr().out.strip() == f"second-brain {PROJECT['version']}"
 
 
-def test_no_arguments_shows_the_help(capsys):
+def test_no_arguments_outside_a_terminal_shows_the_help(capsys):
     assert cli.main([]) == 0
     assert "usage: second-brain" in capsys.readouterr().out
 

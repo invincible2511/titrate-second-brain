@@ -107,7 +107,7 @@ def turn(on: bool) -> int:
             raise ValueError("memory must be a table: [memory]")
         wanted = {**settings, "memory": {**memory, "enabled": on}}
         cfg = load(wanted) if on else None  # turning off must work even when other memory settings are wrong
-        if memory.get("enabled", False) is not on:
+        if memory.get("enabled", product.ON) is not on:
             text = path.read_bytes().decode("utf-8") if path.exists() else None
             try:
                 new = set_flag(text, "memory", "enabled", on)
@@ -142,7 +142,7 @@ def turn(on: bool) -> int:
     print("Notes are Markdown files on this machine; nothing is sent anywhere.")
     print(f"To bring in another memory folder, such as an old computer's: {product.COMMAND} import <folder>")
     if cfg.recall:
-        print(f"The Claude Code hook now points to notes that match a prompt; to stop it: {product.COMMAND} recall off")
+        print(f"Once connected, Claude Code is pointed to notes that match a prompt; to stop that: {product.COMMAND} recall off")
     return 0
 
 
@@ -166,7 +166,7 @@ def recall(on: bool) -> int:
     if not on:
         print("Recall is off: the Claude Code hook no longer points to your notes. Back on with: "
               f"{product.COMMAND} recall on")
-    elif memory.get("enabled") is not True:
+    elif memory.get("enabled", product.ON) is not True:
         print(f"Recall is on; it starts when memory does: {product.COMMAND} on")
     else:
         print("Recall is on: the Claude Code hook points to at most 3 notes that clearly match a prompt.")

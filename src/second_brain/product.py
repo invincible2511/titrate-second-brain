@@ -9,3 +9,5 @@ COMMAND = "second-brain"          # what a memory command starts with, as in `se
 SERVE = "second-brain mcp"        # what starts the MCP server
 FOLDER = "second-brain"           # the settings and cache folders
 SETTINGS = "second-brain.toml"    # the settings file in it
+PROJECT = "second-brain.toml"     # the file at a project's root that names its team notes
+ON = True                         # on without a setting; Titrate asks first

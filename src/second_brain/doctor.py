@@ -9,7 +9,7 @@ from pathlib import Path
 import second_brain
 
 from . import product
-from .files import cache_dir, display_path
+from .files import cache_dir, display_path, notes_text
 
 CHARS_PER_TOKEN = 4
 # a typical note pointer: a project note (their ids are the longest) with a 24-character title
@@ -18,8 +18,7 @@ MEMORY_SAMPLE = ("github%2Ecom%2Fyou%2Fapp:github2Ecom2Fyou2Fapp-227701d59d/kafk
 
 
 def mcp_tokens() -> int | None:
-    """Standing cost of the MCP tool definitions, or None when the MCP extra is missing or cannot load. Measuring opens
-    no notes."""
+    """Standing cost of the MCP tool definitions, or None when the server cannot load. Measuring opens no notes."""
     try:
         import asyncio
 
@@ -91,7 +90,9 @@ def _memory_state(m: dict) -> str:
         return f"Memory: off (turn it on with: {product.COMMAND} on)"
     where = display_path(m["data_dir"])
     if m["index"] == "ok":
-        return f"Memory: on, {m['notes']:,} note{'s' * (m['notes'] != 1)} in {where}, index ok, {_recall(m)}"
+        return f"Memory: on, {notes_text(m['notes'])} in {where}, index ok, {_recall(m)}"
+    if m["index"] == "missing" and not (Path(m["data_dir"]) / "notes").is_dir():
+        return f"Memory: on, no notes yet; they will be kept in {where}, {_recall(m)}"
     if m["index"] == "missing":
         return f"Memory: on, in {where}, index not built yet ({product.COMMAND} rebuild), {_recall(m)}"
     return (f"Memory: on, in {where}, index {m['index']}; it is rebuilt from the notes when memory next opens,"
@@ -131,8 +132,9 @@ def project_report(start: Path, memory_on: bool) -> dict | None:
     return out if rel or out["ignored"] else None
 
 
-def report(start: Path | None = None) -> dict:
+def report(start: Path | None = None, home: Path | None = None) -> dict:
     from .config import trusted_projects
+    from .connect import connections, detect_tools, titrate_memory
     from .hooks import MEMORY_NOTICE, memory_line
     from .project import skipped_projects
 
@@ -144,19 +146,22 @@ def report(start: Path | None = None) -> dict:
     if memory.get("recall"):
         costs["recall (per note)"] = tokens(memory_line(*MEMORY_SAMPLE))
         costs["recall (notice)"] = tokens(MEMORY_NOTICE)
-    start = start or Path.cwd()
-    return {"version": second_brain.__version__, "memory": memory, "mcp_extra_installed": mcp is not None,
+    start, home, titrate = start or Path.cwd(), home or Path.home(), titrate_memory()
+    return {"version": second_brain.__version__, "memory": memory, "tools": detect_tools(home), "connections": connections(home),
             "token_costs": costs, "project": project_report(start, on),
             "project_files_not_used": [{"file": str(path), "reason": why} for path, why in skipped_projects(start)],
-            "settings_ignored": trusted_projects()[1]}
+            "settings_ignored": trusted_projects()[1], "titrate_memory_on": on and bool(titrate and titrate["on"])}
 
 
 def render(data: dict) -> str:
     lines = [f"{product.TITLE} {data['version']}", render_memory(data["memory"])]
     if data["token_costs"]:
         lines += ["", "Token cost", *(f"  {label:<28} ~{value:,} tokens" for label, value in data["token_costs"].items())]
-    if not data["mcp_extra_installed"]:
-        lines.append('The MCP server needs an extra package: pip install "titrate-second-brain[mcp]"')
+    linked = [name for name, on in data["connections"].items() if on]
+    lines += ["", f"AI tools found: {', '.join(data['tools']) or 'none'}",
+              f"Connected: {', '.join(linked) or f'none yet (run: {product.COMMAND} setup)'}"]
+    if data["titrate_memory_on"]:
+        lines.append("Titrate's memory is on too, so a tool connected to both gets notes twice; to stop that: titrate memory off")
     project = data["project"]
     if project:
         lines += ["", f"Project file: {project['file']}"]

@@ -30,6 +30,92 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+def _ask_yes(question: str) -> bool:
+    try:
+        return sys.stdin.isatty() and input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
+
+
+def cmd_setup(args: argparse.Namespace) -> int:
+    from .config import SettingsError
+    from .wizard import Cancelled, interactive, run
+
+    if not interactive():
+        return _fail("setup asks questions, so it needs a terminal; use `second-brain connect --yes` in scripts")
+    try:
+        return run()
+    except SettingsError as exc:
+        return _fail(str(exc))
+    except Cancelled:   # every question comes before the first change
+        print("\nNothing changed.")
+        return 1
+    except KeyboardInterrupt:
+        print("\nStopped. To see what is connected: second-brain doctor")
+        return 1
+
+
+def cmd_connect(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from .config import SettingsError
+    from .connect import connect, find_executable, notes_to_reuse, plan, report_lines
+    from .files import display_path, notes_text
+
+    home, exe = Path.home(), args.exe
+    if not exe:
+        exe, reason = find_executable()
+        if not exe:
+            return _fail(reason)
+    try:
+        found = notes_to_reuse()
+    except SettingsError as exc:
+        return _fail(str(exc))
+    steps = plan(home, hook=args.hook, mcp=args.mcp)
+    print("This will:" if steps else "No supported AI tools found to connect.")
+    for step in steps:
+        print(f"  - {step}")
+    if args.dry_run or not steps:
+        return 0
+    if not args.yes and not _ask_yes("Go ahead?"):
+        print("Nothing changed.")
+        return 1
+    print("\n".join(report_lines(connect(home, exe, hook=args.hook, mcp=args.mcp))))
+    if found:
+        print(f"Titrate already keeps {notes_text(found['notes'])} in {display_path(found['folder'])}; to use them here too, "
+              "run: second-brain setup")
+    return 0
+
+
+def cmd_uninstall(args: argparse.Namespace) -> int:
+    from .connect import memory_folders, uninstall
+    from .files import display_path
+
+    delete, notes = args.delete_data, args.delete_notes
+    if notes and not delete:
+        return _fail("--delete-notes goes with --delete-data")
+    if not args.keep_data and not delete:
+        from .wizard import choose_uninstall, interactive
+
+        if not interactive():
+            return _fail("say --keep-data or --delete-data")
+        own = [(count, folder) for folder, count, inside in memory_folders() if inside]
+        try:
+            choice = choose_uninstall(notes=(sum(c for c, _ in own), display_path(own[0][1])) if own else None)
+        except KeyboardInterrupt:
+            choice = None
+        if choice is None:
+            print("Nothing changed.")
+            return 1
+        delete, notes = choice != "keep", choice == "delete-notes"
+    elif delete and not args.yes and not _ask_yes(
+            f"Delete your settings{' and your notes' if notes else ''}? This cannot be undone."):
+        print("Nothing changed.")
+        return 1
+    print("\n".join(uninstall(delete_data=delete, delete_notes=notes)))
+    return 0
+
+
 def cmd_hook(args: argparse.Namespace) -> int:
     from .hooks import claude_code
 
@@ -84,12 +170,7 @@ def cmd_mcp(args: argparse.Namespace) -> int:
         address = None if args.http is None else parse_address(args.http)
     except ValueError as exc:
         return _fail(str(exc))
-    try:
-        return serve(address)
-    except ModuleNotFoundError as exc:
-        if not (exc.name == "mcp" or (exc.name or "").startswith("mcp.")):
-            raise
-        return _fail('the MCP server needs an extra package. Install it with: pip install "titrate-second-brain[mcp]"')
+    return serve(address)
 
 
 class _ReadArgumentError(Exception):
@@ -121,6 +202,15 @@ def build_parser() -> argparse.ArgumentParser:
                                      description="Notes on your own computer that your AI tools can find again.")
     parser.add_argument("--version", action="version", version=f"second-brain {second_brain.__version__}")
     sub = parser.add_subparsers(dest="command", metavar="command", parser_class=_Parser)
+    setup = sub.add_parser("setup", help="guided setup: connect your AI tools")
+    setup.set_defaults(func=cmd_setup)
+    connect = sub.add_parser("connect", help="connect the AI tools found on this machine, without the questions")
+    connect.add_argument("--no-hook", dest="hook", action="store_false", help="skip the Claude Code recall hook")
+    connect.add_argument("--no-mcp", dest="mcp", action="store_false", help="skip the MCP server")
+    connect.add_argument("--exe", help="path of the second-brain command (default: found on PATH)")
+    connect.add_argument("--dry-run", action="store_true", help="show what would change and stop")
+    connect.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    connect.set_defaults(func=cmd_connect)
     sub.add_parser("on", help="turn the second brain on")
     sub.add_parser("off", help="turn it off; your notes stay where they are")
     recall = sub.add_parser("recall", help="turn note pointers in the Claude Code hook on or off (on by default)")
@@ -158,7 +248,15 @@ def build_parser() -> argparse.ArgumentParser:
     for op in ops.choices.values():
         op.json_errors = True
     for action in sub.choices.values():
-        action.set_defaults(func=cmd_notes)
+        if action.get_default("func") is None:
+            action.set_defaults(func=cmd_notes)
+    uninst = sub.add_parser("uninstall", help="disconnect your AI tools; your notes stay unless you say otherwise")
+    keep = uninst.add_mutually_exclusive_group()
+    keep.add_argument("--keep-data", action="store_true", help="only disconnect; keep your settings and notes")
+    keep.add_argument("--delete-data", action="store_true", help="also delete your settings, not your notes")
+    uninst.add_argument("--delete-notes", action="store_true", help="with --delete-data, also delete your notes")
+    uninst.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    uninst.set_defaults(func=cmd_uninstall)
     doctor = sub.add_parser("doctor", help="show what it costs your AI tools in tokens, and whether it is healthy")
     doctor.add_argument("--json", action="store_true", help="print JSON")
     doctor.set_defaults(func=cmd_doctor)
@@ -204,6 +302,10 @@ def main(argv: list[str] | None = None) -> int:
     if isinstance(args, int):
         return args
     if not args.command:
+        from .wizard import interactive
+
+        if interactive():   # `uvx titrate-second-brain`, or a bare `second-brain`, starts the guided setup
+            return cmd_setup(args)
         parser.print_help()
         return 0
     return args.func(args)
