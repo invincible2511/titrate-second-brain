@@ -1,4 +1,4 @@
-<img src="assets/logo.svg" width="88" height="88" alt="">
+<img src="docs/assets/logo.svg" width="88" height="88" alt="">
 
 # Titrate Second Brain
 
@@ -17,12 +17,12 @@
 To use it now:
 
 ```bash
-pip install titrate-ai
+uv tool install "titrate-ai[mcp]"    # or: pip install "titrate-ai[mcp]"
 titrate memory on
 titrate install
 ```
 
-See [Use memory](https://invincible2511.github.io/titrate/how-to/use-memory/) for the full guide.
+See the [website](https://invincible2511.github.io/titrate-second-brain/) for how to use it and how it works.
 
 ## Planned here
 

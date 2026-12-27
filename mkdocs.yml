@@ -1,0 +1,58 @@
+site_name: Titrate Second Brain
+site_description: Local memory for Claude Code and other AI tools, kept as Markdown files you own. No account, no cloud, free.
+site_url: https://invincible2511.github.io/titrate-second-brain/
+site_author: Ajinkya Ashokrao Pawar
+repo_url: https://github.com/invincible2511/titrate-second-brain
+repo_name: invincible2511/titrate-second-brain
+copyright: MIT licensed, free and open source.
+docs_dir: docs
+
+theme:
+  name: material
+  custom_dir: overrides
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  language: en
+  font:
+    text: Atkinson Hyperlegible Next
+  features:
+    - navigation.tabs
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+extra_css:
+  - assets/brand.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - Use it today: use-it-today.md
+  - How it works: how-it-works.md
+  - Questions: questions.md
