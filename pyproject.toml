@@ -26,6 +26,9 @@ classifiers = [
 ]
 dependencies = []
 
+[project.optional-dependencies]
+mcp = ["mcp>=1.26,<2"]
+
 [project.scripts]
 second-brain = "second_brain.cli:main"
 titrate-second-brain = "second_brain.cli:main"   # so `uvx titrate-second-brain` finds a command of the same name
