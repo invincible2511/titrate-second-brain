@@ -331,6 +331,8 @@ def test_lean_tool_arguments(make_cfg):
     cfg = make_cfg()
     mem = ServerMemory(cfg)
     server = build_server(mem)
+    assert "instead of in a memory of your own" in server.instructions   # else Claude Code keeps notes to itself
+    assert build_server(None).instructions is None   # memory off: nothing to say
     tools = {t.name: t for t in asyncio.run(server.list_tools())}
     for tool in tools.values():
         props = tool.inputSchema["properties"]

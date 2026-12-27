@@ -40,7 +40,7 @@ def test_write_atomic_waits_for_a_reader(tmp_path):
 
 def test_write_atomic_keeps_line_endings_and_creates_private_files_private(tmp_path):
     path = tmp_path / "seen.json"
-    files.write_atomic(path, "a\nb\r\n", newline="", private=True)
+    files.write_atomic(path, "a\nb\r\n", newline="")
     assert path.read_bytes() == b"a\nb\r\n"
     files.write_atomic(path, "a\n")
     assert path.read_bytes() == b"a" + os.linesep.encode()
@@ -48,11 +48,9 @@ def test_write_atomic_keeps_line_endings_and_creates_private_files_private(tmp_p
         return
     old = os.umask(0o022)
     try:
-        assert path.stat().st_mode & 0o777 == 0o600   # a later write keeps the mode
-        path.unlink()
+        assert path.stat().st_mode & 0o777 == 0o600
+        path.chmod(0o644)
         files.write_atomic(path, "{}")
-        assert path.stat().st_mode & 0o777 == 0o644
-        files.write_atomic(path, "{}", private=True)
         assert path.stat().st_mode & 0o777 == 0o644   # an existing file's mode is the user's to change
     finally:
         os.umask(old)

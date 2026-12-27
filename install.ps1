@@ -21,7 +21,14 @@ Write-Host "Installing Titrate Second Brain..."
 uv tool install --upgrade titrate-second-brain
 if ($LASTEXITCODE -ne 0) { throw "uv could not install titrate-second-brain" }
 
-$bin = (uv tool dir --bin).Trim()
+# uv writes UTF-8, and a user name may hold letters the console's own code page does not have.
+$encoding = [Console]::OutputEncoding
+try {
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+    $bin = (uv tool dir --bin).Trim()
+} finally {
+    [Console]::OutputEncoding = $encoding
+}
 if (-not ($originalPath -split ";" | Where-Object { $_.TrimEnd("\") -eq $bin.TrimEnd("\") })) {
     Write-Host "Tip: run 'uv tool update-shell' and open a new terminal so the second-brain command is found."
 }

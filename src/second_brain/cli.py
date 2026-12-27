@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 import second_brain
@@ -59,10 +60,12 @@ def cmd_connect(args: argparse.Namespace) -> int:
     from pathlib import Path
 
     from .config import SettingsError
-    from .connect import connect, find_executable, notes_to_reuse, plan, report_lines
+    from .connect import COMMANDS, NAME, connect, find_executable, notes_to_reuse, plan, report_lines
     from .files import display_path, notes_text
 
-    home, exe = Path.home(), args.exe
+    home, exe = Path.home(), args.exe and str(Path(args.exe).absolute())
+    if exe and Path(exe).stem.lower() not in COMMANDS:   # uninstall finds its entries by this name
+        return _fail(f"--exe must be a command called {NAME}, not {Path(exe).name}")
     if not exe:
         exe, reason = find_executable()
         if not exe:
@@ -78,7 +81,7 @@ def cmd_connect(args: argparse.Namespace) -> int:
     if args.dry_run or not steps:
         return 0
     if not args.yes and not _ask_yes("Go ahead?"):
-        print("Nothing changed.")
+        print("Nothing changed." if sys.stdin.isatty() else "Nothing changed. To go ahead without a question, add --yes.")
         return 1
     print("\n".join(report_lines(connect(home, exe, hook=args.hook, mcp=args.mcp))))
     if found:
@@ -88,6 +91,7 @@ def cmd_connect(args: argparse.Namespace) -> int:
 
 
 def cmd_uninstall(args: argparse.Namespace) -> int:
+    from .config import load_manifest
     from .connect import memory_folders, uninstall
     from .files import display_path
 
@@ -113,7 +117,7 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
         print("Nothing changed.")
         return 1
     print("\n".join(uninstall(delete_data=delete, delete_notes=notes)))
-    return 0
+    return 1 if load_manifest()["changes"] else 0   # something is still connected
 
 
 def cmd_hook(args: argparse.Namespace) -> int:
@@ -213,6 +217,7 @@ def build_parser() -> argparse.ArgumentParser:
     connect.set_defaults(func=cmd_connect)
     add = sub.add_parser("add", help="save a note, from the words you give or from piped text")
     add.add_argument("text", nargs="*", help="the note; leave it out to read piped text")
+    add.add_argument("--file", metavar="PATH", help="save the text of this file")
     add.add_argument("--title", help="its title (default: a heading, or the first line)")
     add.add_argument("--type", help="its type, such as decision or runbook")
     add.add_argument("--tags", metavar="A,B", help="its tags, separated by commas")
@@ -312,6 +317,8 @@ def _parse(parser: argparse.ArgumentParser, argv: list[str]) -> argparse.Namespa
 
 def main(argv: list[str] | None = None) -> int:
     _use_utf8()
+    # Windows starts a program from the current folder before those on PATH; so do the commands started here, in turn
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
     parser = build_parser()
     args = _parse(parser, list(sys.argv[1:] if argv is None else argv))
     if isinstance(args, int):

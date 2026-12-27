@@ -16,6 +16,7 @@ import time
 import unicodedata
 
 from . import namespaces as nsmod
+from . import team
 from .query import STOP, hidden_rule, in_list, query_words
 from .settings import load
 from .usage import fade_rule
@@ -107,6 +108,14 @@ def _date(date: str | None, mtime_ns: int | None) -> str:
     return ""
 
 
+def _harmless(nid: str, ns: str) -> bool:
+    """Whether an id may be shown unasked. It holds the file name, which in a team's folder whoever wrote the repository
+    chose: a sentence for the AI to read is not a name."""
+    name = nid.rsplit("/", 1)[-1]
+    return len(nid) <= MAX_ID and nid.isprintable() and not (
+        team.is_team(ns) and (len(name) > TITLE_CHARS or " " in nid))
+
+
 def find(settings: dict, folder: str, prompt: str, deadline: float, limit: int = 10) -> list[tuple[str, str, str]]:
     """(id, title, date) of the best matching notes in the folder's project and global, best first. Raises on any
     problem; the hook drops the pointers then."""
@@ -139,7 +148,7 @@ def find(settings: dict, folder: str, prompt: str, deadline: float, limit: int =
         for rank, (nid, ns, stem, title, date, mtime_ns, *marked) in enumerate(
                 db.execute(sql, [match, *visible, CANDIDATES])):
             hits = {_norm(m) for text in marked if text for m in re.findall("\x01(.*?)\x02", text, re.S)}
-            if len(hits) >= need and hits & rare and len(nid) <= MAX_ID and nid.isprintable():
+            if len(hits) >= need and hits & rare and _harmless(nid, ns):
                 found.append((-len(hits), rank, nid, ns, stem, title, date, mtime_ns))
         if not found:
             return []

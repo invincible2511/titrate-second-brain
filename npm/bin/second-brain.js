@@ -8,6 +8,8 @@ const { version } = require("../package.json");
 // SECOND_BRAIN_FROM replaces the package spec, so CI can run this launcher against a freshly built wheel.
 const from = process.env.SECOND_BRAIN_FROM || `titrate-second-brain==${version}`;
 const uvx = process.platform === "win32" ? "uvx.exe" : "uvx";
+// Without this, Windows would run a uvx.exe that a cloned repository put in the current folder.
+process.env.NoDefaultCurrentDirectoryInExePath = "1";
 const run = spawnSync(uvx, ["--from", from, "second-brain", ...process.argv.slice(2)], { stdio: "inherit" });
 
 if (run.error && run.error.code === "ENOENT") {

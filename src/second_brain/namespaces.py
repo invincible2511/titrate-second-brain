@@ -9,6 +9,7 @@ import stat
 from pathlib import Path
 
 from . import owner, team
+from .files import which
 from .settings import GLOBAL, Config
 
 
@@ -30,10 +31,13 @@ def remote_key(url: str) -> str:
 def _git(cwd: Path, *args: str) -> str | None:
     import subprocess  # here, so the hook's local_key path never loads it
 
+    git = which("git")
+    if not git:
+        return None
     try:
         # no stdin: under a stdio MCP server it is the protocol pipe, and on Windows a child that inherits a pipe
         # another thread is reading from blocks until that read ends
-        out = subprocess.run(["git", "-C", str(cwd), *args], stdin=subprocess.DEVNULL, capture_output=True,
+        out = subprocess.run([git, "-C", str(cwd), *args], stdin=subprocess.DEVNULL, capture_output=True,
                              text=True, timeout=5)
     except (OSError, subprocess.SubprocessError):
         return None
@@ -227,6 +231,13 @@ def scope(cfg: Config, directory: str | Path | None, extra: list[str] | None = N
         if e not in out:
             out.append(e)
     return out, shared
+
+
+def in_project(cfg: Config, directory: str | Path) -> bool:
+    """Whether a folder has notes of its own: a repository, or a project named in the settings. Any other folder, such as
+    Downloads, would hide a note from every other place."""
+    d = project_dir(directory)
+    return resolve(cfg, d) != f"path:{d}" or (d / ".git").exists()
 
 
 def visible(cfg: Config, directory: str | Path | None, extra: list[str] | None = None,

@@ -24,7 +24,7 @@ import tomllib
 from pathlib import Path
 
 from . import config
-from .files import cache_dir, display_path, notes_text, write_atomic
+from .files import cache_dir, display_path, notes_text, which, write_atomic
 
 NAME = "second-brain"   # the command, and the MCP server's name in each tool's settings
 # Never the other name in settings: Titrate takes a command that starts with "titrate" for its own and removes it.
@@ -82,8 +82,7 @@ def mcp_targets(home: Path, exe: str) -> list[dict]:
 def find_executable() -> tuple[str | None, str]:
     """An absolute path to a lasting `second-brain` command, or None with the reason."""
     # Every folder on PATH, not the first match: uvx and npx put their own short-lived copy in front of an installed one.
-    found = [exe for folder in os.environ.get("PATH", "").split(os.pathsep) if folder
-             for exe in [shutil.which(NAME, path=folder)] if exe]
+    found = [exe for folder in os.environ.get("PATH", "").split(os.pathsep) for exe in [which(NAME, path=folder)] if exe]
     lasting = next((exe for exe in found if not _temporary(exe)), None) or _uv_command()
     if lasting:
         # absolute(), not resolve(): a package manager's symlink keeps working after upgrades, its target may not.
@@ -101,14 +100,15 @@ def _temporary(exe: str) -> bool:
 
 def _uv_command() -> str | None:
     """The command `uv tool install` made, also while its folder is not on PATH yet, as right after installing uv."""
-    uv = shutil.which("uv")
+    uv = which("uv")
     if not uv:
         return None
     try:
-        folder = subprocess.run([uv, "tool", "dir", "--bin"], capture_output=True, text=True, timeout=30).stdout.strip()
+        folder = subprocess.run([uv, "tool", "dir", "--bin"], capture_output=True, encoding="utf-8", errors="replace",
+                                timeout=30).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return None
-    return shutil.which(NAME, path=folder) if folder else None
+    return which(NAME, path=folder) if folder else None
 
 
 def _read_json(path: Path) -> tuple[dict | None, str]:
@@ -116,7 +116,7 @@ def _read_json(path: Path) -> tuple[dict | None, str]:
     if not path.exists():
         return {}, ""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, ValueError):
         return None, "is not plain JSON (it may have comments), so it will not be rewritten"
     return (data, "") if isinstance(data, dict) else (None, "does not hold a JSON object")
@@ -282,40 +282,44 @@ def remove_json_mcp(path: Path, keys: list[str], entry: dict | None = None) -> s
 
 def _run_mcp_cli(record: dict, action: str, cmd: list[str], env: dict | None = None) -> dict:
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=60, env=env)
+        result = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=60, env=env)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {**record, "status": "skipped", "reason": str(exc)}
     if result.returncode == 0:
         return {**record, "status": "added" if action == "add" else "removed"}
     message = (result.stderr or result.stdout).strip()
-    if action == "remove" and "not found" in message.lower():
-        return {**record, "status": "nothing to remove"}   # already removed by hand
     return {**record, "status": "skipped", "reason": message[:200]}
 
 
-def claude_mcp(action: str, exe: str = "", state: Path | None = None) -> dict:
+def claude_mcp(action: str, state: Path, exe: str = "") -> dict:
     """Claude Code keeps MCP servers in its own state file, so its CLI does the edit; that file is only read here."""
-    record = {"tool": "Claude Code", "kind": "mcp-cli"}
-    claude = shutil.which("claude")
-    if not claude:
-        if action == "remove":   # without the claude command, its entry is unused; nothing left to do
-            return {**record, "status": "nothing to remove"}
+    record = {"tool": "Claude Code", "kind": "mcp-cli", "file": str(state)}
+    data, problem = _read_json(state)
+    if data is None:
+        return {**record, "status": "skipped", "reason": f"{state} {problem}"}
+    entry = (_container(data, ["mcpServers"], create=False) or {}).get(NAME)
+    if action == "remove" and not _is_our_entry(entry):   # gone, or someone changed it since; it is theirs now
+        return {**record, "status": "nothing to remove"}
+    claude = which("claude")
+    if not claude:   # a removal stays on record, so an uninstall from a shell that has the command can finish it
         return {**record, "status": "skipped", "reason": "the claude command is not on PATH"}
     if action == "add":
-        data = _read_json(state)[0] if state else None
-        entry = (_container(data or {}, ["mcpServers"], create=False) or {}).get(NAME)
         if entry is not None and not _is_our_entry(entry):
             return {**record, "status": "skipped", "reason": f"already has a different entry named {NAME}; left as it is"}
         if entry is not None and entry["command"] == exe:
             return {**record, "status": "already there"}
         if entry is not None:   # the command moved, and the CLI refuses to replace an entry
-            gone = claude_mcp("remove")
+            gone = claude_mcp("remove", state)
             if gone["status"] not in DONE:
                 return gone
         cmd = [claude, "mcp", "add", "--transport", "stdio", "--scope", "user", NAME, "--", exe, "mcp"]
     else:
         cmd = [claude, "mcp", "remove", NAME, "--scope", "user"]
-    return _run_mcp_cli(record, action, cmd)
+    # the CLI must change the file checked above, also when CLAUDE_CONFIG_DIR has changed since
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+    if state.parent != Path.home():
+        env["CLAUDE_CONFIG_DIR"] = str(state.parent)
+    return _run_mcp_cli(record, action, cmd, env=env)
 
 
 def _codex_servers(path: Path) -> dict | None:
@@ -323,7 +327,7 @@ def _codex_servers(path: Path) -> dict | None:
     if not path.exists():
         return {}
     try:
-        servers = tomllib.loads(path.read_text(encoding="utf-8")).get("mcp_servers", {})
+        servers = tomllib.loads(path.read_text(encoding="utf-8-sig")).get("mcp_servers", {})
     except (OSError, UnicodeDecodeError, ValueError):
         return None
     return servers if isinstance(servers, dict) else None
@@ -332,7 +336,7 @@ def _codex_servers(path: Path) -> dict | None:
 def codex_mcp(action: str, path: Path, exe: str = "") -> dict:
     """Codex's CLI edits its config.toml, so that file is never rewritten here; path is that config.toml."""
     record = {"tool": "Codex", "kind": "mcp-cli", "file": str(path)}
-    codex = shutil.which("codex")
+    codex = which("codex")
     if not codex:
         if action == "remove" and not _is_our_entry((_codex_servers(path) or {}).get(NAME)):
             return {**record, "status": "nothing to remove"}
@@ -370,11 +374,11 @@ def uses_claude_hook(home: Path) -> bool:
 
 
 def _uses_claude_mcp(home: Path) -> bool:
-    return uses_claude_hook(home) and bool(shutil.which("claude"))
+    return uses_claude_hook(home) and bool(which("claude"))
 
 
 def _uses_codex_mcp(home: Path) -> bool:
-    return codex_dir(home).exists() and bool(shutil.which("codex"))
+    return codex_dir(home).exists() and bool(which("codex"))
 
 
 def detect_tools(home: Path) -> list[str]:
@@ -386,7 +390,7 @@ def detect_tools(home: Path) -> list[str]:
              ("Gemini CLI", "gemini", [home / ".gemini"]),
              ("OpenCode", "opencode", [home / ".config" / "opencode", app / "opencode"])]
     return [name for name, command, folders in known
-            if (command and shutil.which(command)) or any(f.exists() for f in folders)]
+            if (command and which(command)) or any(f.exists() for f in folders)]
 
 
 def connections(home: Path) -> dict[str, bool]:
@@ -432,7 +436,8 @@ def plan(home: Path, hook: bool, mcp: bool) -> list[str]:
 
 def _record(change: dict) -> None:
     """Save an added change straight away, so a later failure can never leave it untracked."""
-    if change.get("status") != "added":
+    # one that was there already is ours too, perhaps from a run that could not record it
+    if change.get("status") not in ("added", "already there"):
         return
     manifest = config.load_manifest()
     entry = {k: v for k, v in change.items() if k != "status"}
@@ -453,7 +458,7 @@ def connect(home: Path, exe: str, hook: bool, mcp: bool) -> list[dict]:
         steps.append(("Claude Code", lambda: add_claude_hook(home, exe)))
     if mcp:
         if _uses_claude_mcp(home):
-            steps.append(("Claude Code", lambda: claude_mcp("add", exe, claude_state(home))))
+            steps.append(("Claude Code", lambda: claude_mcp("add", claude_state(home), exe)))
         if _uses_codex_mcp(home):
             steps.append(("Codex", lambda: codex_mcp("add", codex_dir(home) / "config.toml", exe)))
         steps += [(t["tool"], lambda t=t: add_json_mcp(t)) for t in mcp_targets(home, exe) if t["folder"].exists()]
@@ -467,7 +472,10 @@ def _apply(steps: list[tuple]) -> list[dict]:
             change = step()
         except Exception as exc:   # one tool's odd settings must not stop the others or lose the record
             change = {"tool": tool, "kind": "error", "status": "skipped", "reason": f"{type(exc).__name__}: {exc}"}
-        _record(change)
+        try:
+            _record(change)
+        except OSError as exc:
+            change = {**change, "reason": f"but uninstall will not know of it ({exc}); run connect again"}
         changes.append(change)
     return changes
 
@@ -489,7 +497,7 @@ def titrate_memory() -> dict | None:
 
     path = config.config_dir().parent / "titrate" / "titrate.toml"
     try:
-        table = tomllib.loads(path.read_text(encoding="utf-8")).get("memory", {})
+        table = tomllib.loads(path.read_text(encoding="utf-8-sig")).get("memory", {})
         folder = load({"memory": table}).data_dir if table.get("data_dir") else (path.parent / "memory").resolve()
         count = _count(folder)
     except (OSError, ValueError, AttributeError):
@@ -554,24 +562,38 @@ def _remove_tree(folder: Path) -> list[str]:
 
 
 def _delete_data(delete_notes: bool) -> list[str]:
-    """Delete our own folder, except the notes unless delete_notes. Notes outside it are never deleted."""
+    """Delete our own folder, except the notes unless delete_notes. Notes outside it are never deleted, and neither are
+    backups or a folder of the user's that the settings name."""
+    from .settings import load
+
     own = config.config_dir()
+    try:
+        cfg = load(config.load_settings(strict=True))
+    except (config.SettingsError, ValueError) as exc:
+        return [f"Did not delete your settings, because they say which folders hold your notes and cannot be read: {exc}",
+                *(f"Kept your {notes_text(count)} in {display_path(folder)}" for folder, count, _ in memory_folders())]
     folders = memory_folders()
     notes = [f for f, _, inside in folders if inside]
+    named = [cfg.backup_dir, *(d for p in cfg.projects.values() for d in (p.write_dir, *p.sources))]
+    theirs = [d.resolve() for d in named if d and d.resolve().is_relative_to(own.resolve()) and d.exists()]
+
+    def touches(folder: Path, others: list[Path]) -> bool:
+        return any(folder.is_relative_to(o) or o.is_relative_to(folder) for o in others)
 
     def holds_notes(child: Path) -> bool:
         r = child.resolve()
-        return any(r == n or n.is_relative_to(r) or r.is_relative_to(n) for n in notes)
+        return touches(r, notes + theirs) or (child.is_dir() and _count(child) > 0)
 
+    kept = [c for c in (sorted(own.iterdir()) if own.is_dir() else []) if holds_notes(c)]
     for child in list(own.iterdir()) if own.is_dir() else []:
-        if holds_notes(child):
+        if child in kept:
             continue
         if child.is_dir() and not child.is_symlink():
             shutil.rmtree(child, ignore_errors=True)
         else:
             with contextlib.suppress(OSError):
                 child.unlink()
-    left = [c for c in (own.iterdir() if own.is_dir() else []) if not holds_notes(c)]
+    left = [c for c in (own.iterdir() if own.is_dir() else []) if c not in kept]
     report = [f"Could not delete {', '.join(display_path(c) for c in left)}" if left else "Deleted your settings"]
     for folder, count, inside in folders:
         what = f"your {notes_text(count)} in {display_path(folder)}"
@@ -580,10 +602,13 @@ def _delete_data(delete_notes: bool) -> list[str]:
         elif not inside:
             report.append(f"Did not delete {what}: it is outside the second brain's own folder, so delete it yourself if you no longer"
                           " want them")
+        elif touches(folder, theirs):
+            report.append(f"Did not delete {what}: a folder your settings name is in the same place, so delete it yourself")
         else:
             failed = _remove_tree(folder)
             report.append(f"Could not delete {len(failed)} files or folders in {display_path(folder)}, such as "
                           f"{display_path(failed[0])}" if failed else f"Deleted {what}")
+    report += [f"Kept {display_path(c)}: it holds notes, or copies of them" for c in kept if not touches(c.resolve(), notes)]
     with contextlib.suppress(OSError):
         own.rmdir()   # only once nothing is left in it
     return report
@@ -596,7 +621,8 @@ def _undo(change: dict) -> str:
     if kind == "mcp":
         return remove_json_mcp(Path(change["file"]), change["keys"], change.get("entry"))
     if kind == "mcp-cli":
-        result = codex_mcp("remove", Path(change["file"])) if change.get("tool") == "Codex" else claude_mcp("remove")
+        remove = codex_mcp if change.get("tool") == "Codex" else claude_mcp
+        result = remove("remove", Path(change["file"]))
         return result["status"] if result["status"] in DONE else result.get("reason") or "not removed"
     return f"this version cannot remove a {kind}"
 
@@ -618,7 +644,7 @@ def uninstall(delete_data: bool, delete_notes: bool = False) -> list[str]:
     shutil.rmtree(cache_dir(), ignore_errors=True)
     if left:
         config.save_manifest({"changes": left})
-        report.append(f"Could not remove {len(left)} entries; fix the files named above and run uninstall again")
+        report.append(f"Could not remove {len(left)} of {len(report)} connections; see the reason above, then run uninstall again")
     else:
         config.manifest_path().unlink(missing_ok=True)
         shutil.rmtree(config.backups_dir(), ignore_errors=True)

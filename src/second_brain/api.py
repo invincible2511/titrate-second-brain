@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import namespaces as nsmod
 from . import notes, product, team, trash, usage
+from .files import network_path
 from .project import ProjectError
 from .settings import GLOBAL, Config, is_namespace_folder, shown, source_key, unsafe_name
 from .store import SCHEMA_VERSION, TRANSIENT_ERRORS, LockedError, Store, exposed, file_lock, fs_now, iter_markdown
@@ -81,7 +82,7 @@ class Memory:
             # a global note does not see the projects, and the team does not see your own notes
             existing = self.store.near_copy([ns] if shared else list(dict.fromkeys([ns, GLOBAL])), title, body)
             if existing:
-                return {"saved": False, "existing": existing,
+                return {"saved": False, "existing": existing,   # its title is another note's text
                         "reason": "This note already says the same. To replace it, write again with its id in supersedes."}
         return {"namespace": ns, **self.store.write(ns, title, body, meta, shared=shared)}
 
@@ -443,17 +444,25 @@ def _move_ids(data: bytes, folder_keys: dict[str, str], known: set[tuple[str, st
 def _backed_up(src: Path, folder: Path) -> tuple[list[Path], list[str]] | None:
     """In a backup, a namespace holds one folder per source: (those of the memory's own notes, what to say about the
     rest). None for a folder that is not a backup."""
+    own_name = re.compile(re.escape(source_key(folder).rsplit("-", 1)[0]) + "-[0-9a-f]{10}")
+    inside = sorted(folder.iterdir())
     try:
         manifest = json.loads((src / "notes" / MANIFEST).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return None
+        # notes are copied as they are saved, so a backup that never ran in full holds some without a manifest
+        if (src / "index.db").is_file() or not inside or not all(own_name.fullmatch(d.name) for d in inside):
+            return None
+        manifest = {}
     own, others = [], []
-    for d in sorted(folder.iterdir()):
+    for d in inside:
         entry = manifest.get(f"{folder.name}/{d.name}") if isinstance(manifest, dict) else None
         came_from = str(entry.get("source", "")) if isinstance(entry, dict) else ""
-        if re.split(r"[\\/]", came_from)[-2:] == ["notes", folder.name]:   # a backup may come from another system
+        # a backup may come from another system
+        if re.split(r"[\\/]", came_from)[-2:] == ["notes", folder.name] or (not came_from and own_name.fullmatch(d.name)):
             own.append(d)
-        elif came_from and not Path(came_from).exists():
+        elif not came_from:
+            others.append(f"{shown(d)}: the backup does not say where this came from; copy it back yourself")
+        elif network_path(came_from) or not Path(came_from).exists():
             others.append(f"{shown(d)}: this is a copy of your own folder {shown(came_from)}; copy it back there yourself")
     return own, others
 
@@ -486,7 +495,20 @@ def import_notes(cfg: Config, source: str | Path) -> dict:
     found: dict[str, list[tuple[str, Path]]] = {}
     for d in folders:
         own, others = _backed_up(src, d) or ([d], [])
-        found[d.name] = [f for base in own for f in iter_markdown(base, errors)]
+        newest: dict[str, tuple[int, Path]] = {}   # two computers that shared a backup folder each have a copy
+        for base in own:
+            for rel, p in iter_markdown(base, errors):
+                try:
+                    if not p.resolve().is_relative_to(src):
+                        skipped.append(f"{shown(p)}: a link that leads out of the folder")
+                        continue
+                    changed = p.stat().st_mtime_ns
+                except OSError as e:
+                    skipped.append(f"{shown(p)}: {e.strerror or e}")
+                    continue
+                if rel not in newest or changed > newest[rel][0]:
+                    newest[rel] = (changed, p)
+        found[d.name] = [(rel, p) for rel, (_, p) in newest.items()]
         skipped += others
     skipped += [f"{shown(e.filename or '?')}: {e.strerror or e}" for e in errors]
     known = {(name, rel) for name, files in found.items() for rel, _ in files}

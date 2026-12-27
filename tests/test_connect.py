@@ -42,7 +42,7 @@ def codex(home, monkeypatch):
             path.write_text("", "utf-8")
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
-    monkeypatch.setattr(connect.shutil, "which", lambda name: CODEX if name == "codex" else None)
+    monkeypatch.setattr(connect, "which", lambda name: CODEX if name == "codex" else None)
     monkeypatch.setattr(connect.subprocess, "run", run)
     return fake
 
@@ -172,8 +172,8 @@ def test_an_installed_command_is_found_behind_a_temporary_one(home, monkeypatch)
 
 
 def test_a_command_uv_installed_is_found_before_its_folder_is_on_the_path(home, monkeypatch):
-    real, which = a_command(home / "uv" / "bin"), connect.shutil.which
-    monkeypatch.setattr(connect.shutil, "which", lambda name, path=None: "/fake/uv" if name == "uv" else which(name, path=path))
+    real, which = a_command(home / "uv" / "bin"), connect.which
+    monkeypatch.setattr(connect, "which", lambda name, path=None: "/fake/uv" if name == "uv" else which(name, path=path))
     monkeypatch.setattr(connect.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, f"{real.parent}\n", ""))
     assert connect.Path(connect.find_executable()[0]) == real
 
@@ -309,7 +309,7 @@ def test_claude_mcp_entry_is_added_repaired_or_left(home, monkeypatch, before, s
     if before:
         connect.claude_state(home).write_text(json.dumps({"mcpServers": {"second-brain": before}}), encoding="utf-8")
     ran = []
-    monkeypatch.setattr(connect.shutil, "which", lambda name: "/fake/claude" if name == "claude" else None)
+    monkeypatch.setattr(connect, "which", lambda name: "/fake/claude" if name == "claude" else None)
     monkeypatch.setattr(connect.subprocess, "run",
                         lambda cmd, **kw: ran.append(cmd[2]) or subprocess.CompletedProcess(cmd, 0, "", ""))
     [change] = connect.connect(home, EXE, hook=False, mcp=True)
@@ -325,11 +325,67 @@ def test_connect_stops_at_broken_settings_before_it_changes_anything(home, capsy
     assert "could not be read" in capsys.readouterr().err and not list((home / ".cursor").iterdir())
 
 
-def test_a_claude_mcp_entry_never_blocks_uninstall(home):
-    config.save_manifest({"changes": [{"tool": "Claude Code", "kind": "mcp-cli"}]})
-    report = connect.uninstall(delete_data=True)           # no claude command on PATH in these tests
+THEIRS = {"type": "http", "url": "https://example.com/mcp"}
+
+
+@pytest.mark.parametrize("entry", [None, THEIRS])
+def test_a_claude_entry_removed_or_replaced_by_hand_does_not_hold_up_uninstall(home, entry):
+    state = connect.claude_state(home)
+    text = json.dumps({"mcpServers": {"second-brain": entry} if entry else {}})
+    state.write_text(text, encoding="utf-8")
+    config.save_manifest({"changes": [{"tool": "Claude Code", "kind": "mcp-cli", "file": str(state)}]})
+    report = connect.uninstall(delete_data=True)
     assert "Claude Code (MCP server): nothing to remove" in report
-    assert not config.config_dir().exists()
+    assert not config.config_dir().exists() and state.read_text(encoding="utf-8") == text
+
+
+def test_our_claude_entry_stays_on_record_while_the_claude_command_is_missing(home, monkeypatch, capsys):
+    state = home / "elsewhere" / ".claude.json"
+    state.parent.mkdir()
+    state.write_text(json.dumps({"mcpServers": {"second-brain": {"command": EXE, "args": ["mcp"]}}}), encoding="utf-8")
+    config.save_manifest({"changes": [{"tool": "Claude Code", "kind": "mcp-cli", "file": str(state)}]})
+    assert cli.main(["uninstall", "--keep-data"]) == 1
+    assert "the claude command is not on PATH" in capsys.readouterr().out and config.load_manifest()["changes"]
+    ran = []
+    monkeypatch.setattr(connect, "which", lambda name: "/fake/claude")
+    monkeypatch.setattr(connect.subprocess, "run", lambda cmd, env, **kw: ran.append(env["CLAUDE_CONFIG_DIR"])
+                        or subprocess.CompletedProcess(cmd, 0, "", ""))
+    assert cli.main(["uninstall", "--keep-data"]) == 0
+    assert ran == [str(state.parent)]   # the file it was added to, though CLAUDE_CONFIG_DIR is not set now
+
+
+def test_a_record_that_cannot_be_saved_stops_nothing_and_is_made_up_for(home, monkeypatch):
+    for folder in (".cursor", ".gemini"):
+        (home / folder).mkdir()
+    save = config.save_manifest
+
+    def broken(_):
+        raise PermissionError(13, "read only")
+
+    monkeypatch.setattr(config, "save_manifest", broken)
+    changes = connect.connect(home, EXE, hook=False, mcp=True)
+    assert [c["status"] for c in changes] == ["added"] * 2 and "uninstall will not know" in changes[0]["reason"]
+    monkeypatch.setattr(config, "save_manifest", save)
+    assert [c["status"] for c in connect.connect(home, EXE, hook=False, mcp=True)] == ["already there"] * 2
+    connect.uninstall(delete_data=False)
+    assert read(home / ".cursor" / "mcp.json") == {} == read(home / ".gemini" / "settings.json")
+
+
+def test_connect_takes_only_a_command_that_uninstall_can_find_again(home, tmp_path, monkeypatch, capsys):
+    (home / ".cursor").mkdir()
+    assert cli.main(["connect", "--yes", "--exe", str(tmp_path / "sb-wrapper.cmd")]) == 2
+    assert "must be a command called second-brain" in capsys.readouterr().err
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["connect", "--yes", "--exe", "./second-brain"]) == 0
+    assert read(home / ".cursor" / "mcp.json")["mcpServers"]["second-brain"]["command"] == str(tmp_path / "second-brain")
+
+
+def test_a_settings_file_with_a_byte_order_mark_is_read(home):
+    path = home / ".cursor" / "mcp.json"
+    path.parent.mkdir()
+    path.write_text('{"mcpServers": {"other": {"command": "x"}}}', encoding="utf-8-sig")
+    [change] = connect.connect(home, EXE, hook=False, mcp=True)
+    assert change["status"] == "added" and set(read(path)["mcpServers"]) == {"other", "second-brain"}
 
 
 def test_skipped_deletion_is_reported_plainly(home):
@@ -389,11 +445,11 @@ def test_a_failed_codex_removal_stays_recorded_for_the_next_uninstall(home, code
 def test_uninstall_without_the_codex_command_keeps_the_record_until_it_can_remove_the_entry(home, codex, monkeypatch):
     (home / ".codex").mkdir()
     connect.connect(home, EXE, hook=False, mcp=True)
-    which = connect.shutil.which
-    monkeypatch.setattr(connect.shutil, "which", lambda name: None if name == "codex" else which(name))
+    which = connect.which
+    monkeypatch.setattr(connect, "which", lambda name: None if name == "codex" else which(name))
     connect.uninstall(delete_data=True)
     assert [c["tool"] for c in config.load_manifest()["changes"]] == ["Codex"]
-    monkeypatch.setattr(connect.shutil, "which", which)
+    monkeypatch.setattr(connect, "which", which)
     assert "Codex (MCP server): removed" in connect.uninstall(delete_data=True)
 
 
@@ -442,7 +498,7 @@ def test_connect_without_a_yes_changes_nothing(home, monkeypatch, capsys):
     (home / ".claude").mkdir()
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     assert cli.main(["connect", "--exe", EXE]) == 1
-    assert "Nothing changed" in capsys.readouterr().out and not (home / ".claude" / "settings.json").exists()
+    assert "add --yes" in capsys.readouterr().out and not (home / ".claude" / "settings.json").exists()
 
 
 # Beside Titrate, which uses the same engine

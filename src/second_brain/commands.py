@@ -16,7 +16,7 @@ from pathlib import Path
 from . import namespaces as nsmod
 from . import notes, product
 from .config import SettingsError, load_settings, set_flag, settings_path
-from .files import display_path, write_atomic
+from .files import display_path, printable, write_atomic
 from .settings import Config, MemoryOff, load
 from .store import DiskFullError, LockedError, Store, drill, exposed, file_lock
 
@@ -83,7 +83,7 @@ def run(args: argparse.Namespace) -> int:
 
 def _line(text: str) -> str:
     """Text from a note as one harmless line in a terminal."""
-    return " ".join("".join(c if c.isprintable() else " " for c in text).split())
+    return " ".join(printable(text).split())
 
 
 def _title(text: str) -> str:
@@ -91,29 +91,30 @@ def _title(text: str) -> str:
     return first if len(first) <= TITLE_LIMIT else first[:TITLE_LIMIT].rsplit(" ", 1)[0].rstrip(" ,;:.") + " ..."
 
 
-def _in_project(cfg: Config) -> bool:
-    """Whether this folder has notes of its own: a repository, or a project named in the settings. Any other folder,
-    such as Downloads, would hide the note from every other place."""
-    here = nsmod.project_dir(os.getcwd())
-    return nsmod.resolve(cfg, here) != f"path:{here}" or (here / ".git").exists()
-
-
 def add(cfg: Config, a: argparse.Namespace) -> int:
     from .api import ServerMemory
 
     text = " ".join(a.text)
-    if not text:
+    if a.file:
+        if text:
+            return _fail("give the text or --file, not both", 2)
+        with open(a.file, encoding="utf-8-sig") as f:
+            try:
+                text = f.read(READ_TEXT_LIMIT + 1)
+            except UnicodeDecodeError:
+                return _fail(f"{a.file} is not UTF-8 text")
+    elif not text:
         if sys.stdin.isatty():
             return _fail(f'say what to save: {product.COMMAND} add "Pin Kafka clients to 3.7"', 2)
         text = sys.stdin.read(READ_TEXT_LIMIT + 1)
-        if len(text) > READ_TEXT_LIMIT:
-            return _fail("that is over one million characters, too long for one note")
+    if len(text) > READ_TEXT_LIMIT:
+        return _fail("that is over one million characters, too long for one note")
     text = text.removeprefix("\ufeff")
     n = notes.parse(text, "")   # piped Markdown may bring its own front matter
     body = n.body.strip()
     if not body:
         return _fail("nothing to save: the text is empty", 2)
-    if not a.team and not a.globally and not _in_project(cfg):
+    if not a.team and not a.globally and not nsmod.in_project(cfg, os.getcwd()):
         a.globally = True
     mem = ServerMemory(cfg)
     try:
@@ -130,7 +131,7 @@ def add(cfg: Config, a: argparse.Namespace) -> int:
         return 1
     where = "your notes for every project" if a.globally else "the project's shared notes, for you to commit" if a.team \
         else "your notes for this project"
-    print(f"Saved in {where}: {display_path(out['path'])}")
+    print(f"Saved in {where}: {printable(display_path(out['path']))}")
     if not a.team:
         print(f"To take it back: {product.COMMAND} forget {Path(out['path']).stem}")
     _warn(out["warnings"])

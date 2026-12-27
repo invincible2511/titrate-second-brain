@@ -18,7 +18,8 @@ from . import owner, product
 from .config import settings_path, trusted_projects
 
 PROJECT_FILES = ("second-brain.toml", "titrate.toml")   # in one folder the first that exists counts
-MAX_BYTES = 64 * 1024
+MAX_BYTES = 16 * 1024
+MAX_DOTS = 100   # in one line: Python 3.11 to 3.13 take seconds for one key of thousands of parts
 MAX_IDS = 64   # bounds the work a hostile file causes on every prompt
 
 
@@ -33,6 +34,7 @@ def _same_file(a: Path, b: Path) -> bool:
         return False
 
 
+LINKED = "it is a link, which could lead anywhere"
 AT_ROOT = "it is at the root of a drive, file system or network share, where other users can create files"
 PAST_MOUNT = "it is above a mount point, on another drive or file system"
 ABOVE_HOME = "it is above your home folder"
@@ -50,7 +52,7 @@ def _dev(folder: Path) -> int:
     return os.stat(folder).st_dev   # on Windows the volume's serial number, so a volume mounted in a folder counts
 
 
-def _trusted(folder: Path) -> bool:
+def trusted(folder: Path) -> bool:
     for t in trusted_projects()[0]:
         try:
             real = t.resolve()
@@ -74,7 +76,7 @@ def _check(start: Path, folder: Path, path: Path) -> str | None:
         if f == folder:
             break
     why = owner.not_owned_why(path, folder)
-    if why is None or _trusted(folder):
+    if why is None or trusted(folder):
         return None
     return why + TRUST_HINT
 
@@ -112,9 +114,11 @@ def _walk(start: Path, report: bool) -> tuple[Path | None, list[tuple[Path, str]
             break
         for path in (folder / name for name in PROJECT_FILES):
             try:
-                st = os.stat(path)
+                st = os.lstat(path)
             except (OSError, ValueError):
                 continue
+            if stat.S_ISLNK(st.st_mode) and report:
+                skipped.append((path, LINKED))
             if stat.S_ISREG(st.st_mode) and not _same_file(path, own):
                 why = AT_ROOT if root else ABOVE_HOME if above else _verdict(start, folder, path, st)
                 if why is None:
@@ -171,13 +175,21 @@ def _memory(data: dict) -> tuple[str | None, list[str]]:
     return rel, dropped
 
 
+def parse(data: bytes) -> dict:
+    """The project file's tables. ValueError when it is not one worth reading."""
+    text = data.decode("utf-8-sig")
+    if len(data) > MAX_BYTES or any(line.count(".") > MAX_DOTS for line in text.splitlines()):
+        raise ValueError("it is too large")
+    return tomllib.loads(text)
+
+
 def notes_setting(path: Path) -> str | None:
     """The project's team notes folder as written (relative); None when the file names none
     or is not valid TOML. Raises OSError when it cannot be read, which may pass (a checkout, a scanner, a share)."""
     if path.stat().st_size > MAX_BYTES:
         return None
     try:
-        return _memory(tomllib.loads(path.read_bytes().decode("utf-8")))[0]
+        return _memory(parse(path.read_bytes()))[0]
     except (ValueError, RecursionError):   # UnicodeDecodeError is a ValueError
         return None
 

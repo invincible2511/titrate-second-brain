@@ -86,6 +86,9 @@ def put_back(cfg: Config, name: str | None = None) -> dict:
         raise LookupError(f"no forgotten note is called {name!r}" if name else "no note has been forgotten")
     entry = found[0]
     copy, path = Path(entry["trash"]), cfg.data_dir / entry["path"]   # an absolute path stays as it is
+    allowed = [cfg.data_dir / "notes", *(p.write_dir for p in cfg.projects.values() if p.write_dir)]
+    if not any(Path(os.path.normpath(path)).is_relative_to(d) for d in allowed):   # a trash folder may come from elsewhere
+        raise ValueError(f"not put back: {shown(path)} is not in a notes folder; the note is at {shown(copy)}")
     if Path(entry["path"]).is_absolute() and not path.parent.is_dir():   # a missing mount must not be made up
         raise ValueError(f"not put back: the folder {shown(path.parent)} is not there")
     if not notes.copy_new(copy.read_bytes(), path, copy.stat().st_mtime_ns):

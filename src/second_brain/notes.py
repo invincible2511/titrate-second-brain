@@ -149,15 +149,17 @@ def _private_dirs(directory: Path) -> None:
         d.mkdir(mode=0o700, exist_ok=True)
 
 
-def _durable_tmp(directory: Path, data: bytes | None = None, src: Path | None = None, root: Path | None = None) -> Path:
+def _durable_tmp(directory: Path, data: bytes | None = None, src: Path | None = None, root: Path | None = None,
+                 private: bool = True) -> Path:
     """A fully fsynced hidden temp file in `directory`, uniquely named so threads and processes never share one.
-    With `root`, folders are created only below it, never the root itself (an unmounted target must fail)."""
+    With `root`, folders are created only below it, never the root itself (an unmounted target must fail).
+    Folders created are for this user only, unless private is off, for a team's folder in a repository."""
     if root is not None and not root.is_dir():
         raise FileNotFoundError(f"{root} does not exist (not mounted?)")
-    if root is None:
-        directory.mkdir(parents=True, exist_ok=True)
+    if private:
+        _private_dirs(directory)
     else:
-        _private_dirs(directory)   # below a backup root: folders of copies of the notes
+        directory.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(dir=directory, prefix=TMP_PREFIX, suffix=".tmp")
     tmp = Path(name)
     try:
@@ -176,14 +178,14 @@ def _durable_tmp(directory: Path, data: bytes | None = None, src: Path | None = 
 
 
 def create_new(write_dir: Path, title: str, text: str, today: dt.date | None = None, root: Path | None = None,
-               check: Callable[[Path], None] | None = None) -> Path:
+               check: Callable[[Path], None] | None = None, private: bool = True) -> Path:
     """Append-only: a new file under a fresh name, never replacing an existing one, all or nothing.
     With `root`, that folder must already exist (a configured folder on an absent mount must fail).
     `check(path)` may raise to refuse a candidate name; nothing is left behind."""
     base = f"{(today or dt.date.today()).isoformat()}-{slug(title)}"
     if check:
         check(write_dir / f"{base}.md")
-    tmp = _durable_tmp(write_dir, text.encode("utf-8"), root=root)
+    tmp = _durable_tmp(write_dir, text.encode("utf-8"), root=root, private=private)
     try:
         n = 1
         while True:

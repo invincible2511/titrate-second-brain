@@ -8,7 +8,8 @@ import sys
 
 import pytest
 
-from second_brain import cli, commands, relations, trash
+from second_brain import cli, commands, notes, relations, trash
+from second_brain import namespaces as nsmod
 from second_brain.api import Memory, ServerMemory
 from second_brain.settings import GLOBAL
 
@@ -59,9 +60,8 @@ def test_add_in_a_repository_saves_for_that_project(make_cfg, tmp_path, git_repo
     assert cli.main(["add", "--global", "Wombats dig"]) == 0
     assert {p.parent.name for p in note_files(cfg)} == {GLOBAL, "github%2Ecom%2Fyou%2Fapp"}
     monkeypatch.chdir(tmp_path)
-    assert not commands._in_project(cfg)
-    monkeypatch.chdir(git_repo(tmp_path / "no-remote", None))
-    assert commands._in_project(cfg)
+    assert not nsmod.in_project(cfg, tmp_path)
+    assert nsmod.in_project(cfg, git_repo(tmp_path / "no-remote", None))
 
 
 @pytest.mark.skipif(os.name != "nt", reason="only Windows limits the length of a path")
@@ -381,3 +381,63 @@ def test_no_ai_tool_can_forget():
 def test_the_hook_still_starts_without_the_store():
     code = "import sys, second_brain.cli as c; c.build_parser(); print([m for m in ('sqlite3', 'second_brain.store') if m in sys.modules])"
     assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip() == "[]"
+
+
+@pytest.mark.parametrize("old, new", [
+    ("Deploy the billing service to the staging cluster with the blue pipeline every Tuesday morning after standup",
+     "Deploy the billing service to the production cluster with the blue pipeline every Tuesday morning after standup"),
+    ("Use Redis as the session store for the web shop, since the team already runs it and knows how to back it up",
+     "Use Postgres as the session store for the web shop, since the team already runs it and knows how to back it up"),
+])
+def test_one_word_in_place_of_another_is_a_new_fact(memory, old, new):
+    assert "id" in memory.write("Decision", old, global_note=True)
+    assert "id" in memory.write("Decision", new, global_note=True)
+
+
+def test_add_reads_a_file(make_cfg, tmp_path, monkeypatch, capsys):
+    cfg = make_cfg()
+    monkeypatch.chdir(tmp_path)
+    note = tmp_path / "caf\u00e9.md"
+    note.write_text("# Caf\u00e9 hours\n\n9\u201317, ask Zo\u00eb\n", encoding="utf-8-sig")
+    assert cli.main(["add", "--file", str(note)]) == 0
+    [saved] = note_files(cfg)
+    assert "title: Caf\u00e9 hours\n" in saved.read_text(encoding="utf-8") and "Zo\u00eb" in saved.read_text(encoding="utf-8")
+    assert cli.main(["add", "words", "--file", str(note)]) == 2
+    note.write_bytes(b"\xff\xfe\x00")
+    assert cli.main(["add", "--file", str(note)]) == 1 and cli.main(["add", "--file", "missing.md"]) == 1
+    assert "is not UTF-8 text" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("path", ["../../planted.md", "notes/../../planted.md", "absolute"])
+def test_a_record_in_the_trash_cannot_name_a_place_outside_the_notes(memory, tmp_path, path):
+    folder = memory.cfg.data_dir / "trash" / "20990101-000000-x"
+    folder.mkdir(parents=True)
+    (folder / "planted.md").write_text("x", encoding="utf-8")
+    path = str(tmp_path / "planted.md") if path == "absolute" else path
+    (folder / "from.json").write_text(json.dumps({"id": "x", "title": "x", "path": path, "forgotten": "2099"}), "utf-8")
+    with pytest.raises(ValueError, match="not in a notes folder"):
+        memory.put_back()
+    assert not (tmp_path / "planted.md").exists()
+
+
+def test_the_many_links_of_a_hostile_note_are_not_all_followed(memory, monkeypatch):
+    target = memory.write("Target", "wombat", global_note=True)["id"]
+    memory.write("Many", " ".join(f"[[Target|{i}]]" for i in range(3000)) + " [[Other]]", global_note=True)
+    memory.write("Plain", "see [[Target]]", global_note=True)
+    tried = []
+    real = relations.find
+    monkeypatch.setattr(relations, "find", lambda *a: tried.append(a) or real(*a))
+    assert {n["title"] for n in memory.get(target)["linked_from"]} == {"Many", "Plain"}
+    assert len(tried) <= relations.MAX_LOOKED + 2
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows folders take their parent's rights")
+def test_note_folders_are_for_this_user_only_and_team_folders_are_not(tmp_path):
+    notes.create_new(tmp_path / "a" / "b", "T", "x")
+    notes.create_new(tmp_path / "team" / "b", "T", "x", private=False)
+    assert (tmp_path / "a").stat().st_mode & 0o777 == 0o700 == (tmp_path / "a" / "b").stat().st_mode & 0o777
+    assert (tmp_path / "team" / "b").stat().st_mode & 0o777 == 0o777 & ~UMASK
+
+
+UMASK = os.umask(0)
+os.umask(UMASK)

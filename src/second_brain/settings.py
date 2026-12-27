@@ -240,8 +240,9 @@ class Config:
 
 
 def shown(p: Path | str) -> str:
-    """A path as printable one-line text even when its name is not valid UTF-8 or holds a line break."""
-    return os.fsencode(p).decode("utf-8", "backslashreplace").replace("\n", "\\n").replace("\r", "\\r")
+    """A path as printable one-line text even when its name is not valid UTF-8 or holds a line break or escape codes."""
+    text = os.fsencode(p).decode("utf-8", "backslashreplace")
+    return "".join(c if c.isprintable() or c == "\u3000" else c.encode("unicode_escape").decode() for c in text)
 
 
 def _resolved(p: Path) -> Path:

@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-import tomllib
 from pathlib import Path
 
 import second_brain
 
 from . import product
-from .files import cache_dir, display_path, notes_text
+from .files import cache_dir, display_path, notes_text, printable
 
 CHARS_PER_TOKEN = 4
 # a typical note pointer: a project note (their ids are the longest) with a 24-character title
@@ -18,16 +17,17 @@ MEMORY_SAMPLE = ("github%2Ecom%2Fyou%2Fapp:github2Ecom2Fyou2Fapp-227701d59d/kafk
 
 
 def mcp_tokens() -> int | None:
-    """Standing cost of the MCP tool definitions, or None when the server cannot load. Measuring opens no notes."""
+    """Standing cost of the MCP tool definitions and the server's instructions, or None when the server cannot load. Measuring opens no notes."""
     try:
         import asyncio
 
         from .mcp_server import build_server
 
-        tools = asyncio.run(build_server(memory=object()).list_tools())
+        server = build_server(memory=object())
+        tools = asyncio.run(server.list_tools())
     except Exception:   # reported rather than failing
         return None
-    return tokens(json.dumps([t.model_dump(exclude_none=True) for t in tools]))
+    return tokens(json.dumps([t.model_dump(exclude_none=True) for t in tools]) + (server.instructions or ""))
 
 
 def tokens(text: str) -> int:
@@ -115,7 +115,7 @@ def _team_line(n: dict) -> str:
 def project_report(start: Path, memory_on: bool) -> dict | None:
     """The project file found from start and its team notes folder, counted when the second brain is on; None when no
     project file names one or has a [memory] key that is not used."""
-    from .project import MAX_BYTES, _memory, find_project
+    from .project import MAX_BYTES, _memory, find_project, parse
 
     path = find_project(start)
     if path is None:
@@ -124,7 +124,7 @@ def project_report(start: Path, memory_on: bool) -> dict | None:
     try:
         if path.stat().st_size > MAX_BYTES:
             return {**out, "error": "it is too large"}
-        rel, out["ignored"] = _memory(tomllib.loads(path.read_text(encoding="utf-8")))
+        rel, out["ignored"] = _memory(parse(path.read_bytes()))
     except (OSError, ValueError, RecursionError) as exc:
         return {**out, "error": str(exc)}
     if rel:
@@ -154,7 +154,7 @@ def report(start: Path | None = None, home: Path | None = None) -> dict:
 
 
 def render(data: dict) -> str:
-    lines = [f"{product.TITLE} {data['version']}", render_memory(data["memory"])]
+    lines = [f"{product.TITLE} {data['version']}"]
     if data["token_costs"]:
         lines += ["", "Token cost", *(f"  {label:<28} ~{value:,} tokens" for label, value in data["token_costs"].items())]
     linked = [name for name, on in data["connections"].items() if on]
@@ -174,4 +174,5 @@ def render(data: dict) -> str:
         lines += [f"  ignored  {key}" for key in project.get("ignored", [])]
     lines += [f"Not using {skipped['file']}: {skipped['reason']}" for skipped in data["project_files_not_used"]]
     lines += [f"Settings: ignoring {problem}" for problem in data["settings_ignored"]]
-    return "\n".join(lines)
+    # file names and keys from a cloned repository are in some of these
+    return "\n".join([lines[0], render_memory(data["memory"]), *map(printable, lines[1:])])

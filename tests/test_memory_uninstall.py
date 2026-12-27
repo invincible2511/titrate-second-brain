@@ -115,3 +115,25 @@ def test_the_wizard_answer_reaches_uninstall(default_notes, monkeypatch, capsys)
     monkeypatch.setattr(wizard, "choose_uninstall", choose)
     assert cli.main(["uninstall"]) == 0
     assert seen["notes"] == (2, display_path(default_notes.resolve())) and default_notes.exists()
+
+
+def test_unreadable_settings_delete_nothing_since_they_name_the_notes_folder():
+    mine = notes_in(config.config_dir() / "my-notes")
+    config.settings_path().write_text(f"[memory]\ndata_dir = '{mine}'\nbroken = [\n", encoding="utf-8")
+    report = connect.uninstall(delete_data=True)
+    assert len(list(mine.rglob("*.md"))) == 2 and report[0].startswith("Did not delete your settings, because")
+
+
+def test_backups_your_own_folders_and_other_notes_inside_our_folder_stay(default_notes):
+    own = config.config_dir()
+    backup, vault, old = own / "note-backup", own / "vault", notes_in(own / "old-notes")
+    for folder in (backup, vault):
+        folder.mkdir()
+        (folder / "x.md").write_text("# Kept\n", encoding="utf-8")
+    (own / "other.txt").write_text("x", encoding="utf-8")
+    config.save_settings({"memory": {"enabled": True, "backup_dir": str(backup),
+                                     "projects": {"p": {"match": ["github.com/o/r"], "sources": [str(vault)]}}}})
+    report = connect.uninstall(delete_data=True, delete_notes=True)
+    assert sorted(p.name for p in own.iterdir()) == ["note-backup", "old-notes", "vault"]
+    assert (backup / "x.md").exists() and (vault / "x.md").exists() and len(list(old.rglob("*.md"))) == 2
+    assert not default_notes.exists() and sum("it holds notes, or copies of them" in line for line in report) == 3

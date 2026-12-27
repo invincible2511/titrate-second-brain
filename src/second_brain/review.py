@@ -15,6 +15,7 @@ from itertools import combinations
 from pathlib import Path
 
 from . import product, usage
+from .files import printable
 from .hooks import MEMORY_NOTICE, memory_line
 from .query import STOP, honours_id
 from .settings import GLOBAL
@@ -284,4 +285,4 @@ def render(r: dict) -> str:
         lines.append(f"Notes unchanged for {r['fade_days']} days and never opened rank a little lower in search and"
                      " recall.")
     lines += [f"Note: {w}" for w in r["warnings"]]
-    return "\n".join(lines)
+    return "\n".join(map(printable, lines))   # a title may hold escape codes

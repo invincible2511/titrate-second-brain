@@ -10,8 +10,9 @@ import re
 import sqlite3
 from collections import Counter
 from difflib import SequenceMatcher
+from itertools import islice
 
-from .query import hidden_rule, in_list
+from .query import STOP, hidden_rule, in_list
 
 LINK = re.compile(r"\[\[([^\[\]\r\n]{1,300})\]\]")
 MAX_LINKS = 20          # listed per note and direction: every one costs the reader tokens
@@ -78,11 +79,15 @@ def linked_from(db: sqlite3.Connection, nid: str, title: str, stem: str, namespa
         f" WHERE notes_fts MATCH ? AND n.ns IN ({in_list(namespaces)}) AND instr(f.body, '[[') > 0 AND n.id != ?"
         " ORDER BY n.mtime_ns DESC, n.id LIMIT ?", (f"body : ({phrases})", *namespaces, nid, MAX_LOOKED))
     hidden, wanted, out = hidden_rule(db, namespaces), {n.casefold() for n in names}, []
+    tried = 0
     for other, ns, other_title, other_stem, body in rows:
         if hidden(other, ns, other_stem, other_title):
             continue
-        for link in dict.fromkeys(LINK.findall(body)):
+        for link in dict.fromkeys(m[1] for m in islice(LINK.finditer(body), MAX_LOOKED)):
+            if tried == MAX_LOOKED:   # each try reads the whole list of notes
+                break
             if any(n.removesuffix(".md").casefold() in wanted or n == nid for n in _names(link)):
+                tried += 1
                 note = _target(db, link, ns, namespaces)
                 if note and note["id"] == nid:
                     out.append({"id": other, "title": other_title})
@@ -106,8 +111,12 @@ def _same(a: list[str], b: list[str]) -> bool:
     ca, cb = Counter(a), Counter(b)
     if 2 * (ca & cb).total() / (len(a) + len(b)) < SAME:
         return False
+    only_a, only_b = ca - cb, cb - ca
     # another version, port, date or a "not" is another statement, however alike the rest is
-    if any(w in NEGATIONS or any(c.isdigit() for c in w) for w in ((ca - cb) + (cb - ca))):
+    if any(w in NEGATIONS or any(c.isdigit() for c in w) for w in only_a + only_b):
+        return False
+    # and so is one word in place of another: staging for production, Redis for Postgres
+    if not only_a.keys() <= STOP and not only_b.keys() <= STOP:
         return False
     return max(len(a), len(b)) > ORDER_LIMIT or SequenceMatcher(None, a, b, autojunk=False).ratio() >= SAME
 

@@ -7,7 +7,6 @@ imported only here: the recall hook never pays for it.
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -15,7 +14,7 @@ from pathlib import Path
 from . import connect
 from .config import SettingsError
 from .doctor import mcp_tokens
-from .files import display_path, notes_text
+from .files import display_path, notes_text, which
 
 
 class Cancelled(KeyboardInterrupt):
@@ -51,7 +50,7 @@ class Asker:
 
 def install_command(out) -> str | None:
     """Install a lasting `second-brain` command with uv. Only called after the user confirmed the plan."""
-    uv = shutil.which("uv")
+    uv = which("uv")
     result = subprocess.run([uv, *connect.INSTALL_COMMAND.split()[1:]], text=True) if uv else None
     if result is None or result.returncode != 0:
         out(f"Could not install the command. Run this yourself, then `second-brain setup`: {connect.INSTALL_COMMAND}")

@@ -209,6 +209,11 @@ def backup_path(cfg: Config, ns: str, src: Path, rel: str) -> Path:
 CURATED_BOOST = 2.0
 
 
+def _origin(ns: str, src: Path) -> dict:
+    """What a backup's MANIFEST.json says about one of its folders."""
+    return {"namespace": ns, "source": str(src), "kind": "file" if src.suffix == ".md" else "folder"}
+
+
 def _sha(p: Path) -> bytes:
     return hashlib.sha256(p.read_bytes()).digest()
 
@@ -657,7 +662,7 @@ class Store:
                 "SELECT ns, path, title, type, owner, date, supersedes, mtime_ns, stem FROM notes WHERE id=? AND ns IN"
                 f" ({in_list(namespaces)})", (nid, *namespaces)).fetchone()
         if not row:
-            raise LookupError("note not found (unknown id, or not visible from this project)")
+            raise LookupError("note not found (unknown id, or not visible from this project; pass project_dir, your working folder)")
         ns, path, title, typ, owner, date, sup, mtime_ns, stem = row
         if team.is_team(ns):
             root = team.root_of(self.cfg.data_dir, ns, Path(path))
@@ -785,7 +790,8 @@ class Store:
         # a team folder may not exist yet: the first note creates it, inside the project
         try:
             path = notes.create_new(wd, title, notes.render(title, body, meta),
-                                    root=None if shared else self.cfg.configured_write_dir(ns), check=refuse)
+                                    root=None if shared else self.cfg.configured_write_dir(ns), check=refuse,
+                                    private=not shared)
         except OSError as e:
             if os.name == "nt" and ns.startswith("path:") and len(str(wd)) > WINDOWS_FOLDER:
                 raise ValueError(f"not saved: Windows allows no path this long: {shown(wd)}. Give the project a short name in "
@@ -803,6 +809,7 @@ class Store:
                     dst = backup_path(self.cfg, ns, wd, path.name)
                     notes.copy_durable(path, dst, root=self.cfg.backup_dir)
                     backup = str(dst)
+                    self._list_in_backup({f"{safe_name(ns)}/{source_key(wd)}": _origin(ns, wd)}, anew=False)
                 except OSError as e:
                     warnings.append(f"note saved, but the backup copy failed: {e}")
         try:
@@ -827,6 +834,19 @@ class Store:
                 return relations.near_copy(self.db, namespaces, title, body)
         except sqlite3.Error:   # a bad index must never stop a note from being saved
             return None
+
+    def _list_in_backup(self, found: dict[str, dict], anew: bool = True) -> None:
+        """Add folders to the backup's MANIFEST.json, which import needs to put each copy back; those of removed sources
+        stay in it. anew: write it even when nothing changed."""
+        folder = self.cfg.backup_dir / "notes"
+        old: dict = {}
+        with contextlib.suppress(OSError, ValueError):
+            old = json.loads((folder / "MANIFEST.json").read_text(encoding="utf-8"))
+        if not anew and all(old.get(k) == v for k, v in found.items()):
+            return
+        tmp = notes._durable_tmp(folder, json.dumps({**old, **found}, indent=1, sort_keys=True).encode(),
+                                 root=self.cfg.backup_dir)
+        os.replace(tmp, folder / "MANIFEST.json")
 
     # --- backup, restore drill ----------------------------------------------------------------
     def backup(self, started: float | None = None) -> dict:
@@ -859,8 +879,7 @@ class Store:
         for ns in namespaces:
             required = self.cfg.configured_sources(ns)
             for src in self.cfg.sources(ns):
-                manifest[f"{safe_name(ns)}/{source_key(src)}"] = {
-                    "namespace": ns, "source": str(src), "kind": "file" if src.suffix == ".md" else "folder"}
+                manifest[f"{safe_name(ns)}/{source_key(src)}"] = _origin(ns, src)
                 walk_errors: list[OSError] = []
                 for rel, p in iter_markdown(src, walk_errors, src in required):  # excluded files too: never lost
                     dst = backup_path(self.cfg, ns, src, rel)
@@ -879,11 +898,7 @@ class Store:
                     except OSError as e:
                         failed.append(_err(p, e))
                 failed += [_err(Path(e.filename or src), e) for e in walk_errors]
-        old_manifest = root / "notes" / "MANIFEST.json"
-        with contextlib.suppress(OSError, ValueError):
-            manifest = {**json.loads(old_manifest.read_text(encoding="utf-8")), **manifest}  # keep removed sources
-        mtmp = notes._durable_tmp(root / "notes", json.dumps(manifest, indent=1, sort_keys=True).encode(), root=root)
-        os.replace(mtmp, root / "notes" / "MANIFEST.json")
+        self._list_in_backup(manifest)
 
         snaps = root / "snapshots"
         snaps.mkdir(mode=0o700, exist_ok=True)

@@ -71,8 +71,8 @@ OTHER = "owned by another user" + project.TRUST_HINT
 
 
 def test_a_file_at_a_drive_root_is_never_looked_at(repo, monkeypatch):
-    looked, real = [], os.stat
-    monkeypatch.setattr(project.os, "stat", lambda p, *a, **k: looked.append(Path(p)) or real(p, *a, **k))
+    looked, real = [], os.lstat
+    monkeypatch.setattr(project.os, "lstat", lambda p, *a, **k: looked.append(Path(p)) or real(p, *a, **k))
     assert project.find_project(repo) is None
     files = [p for p in looked if p.name == 'titrate.toml']
     assert files and all(p.parent.parent != p.parent for p in files)   # never <root>/titrate.toml

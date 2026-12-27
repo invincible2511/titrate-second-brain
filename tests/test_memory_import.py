@@ -218,3 +218,62 @@ def test_a_backup_restores_on_a_new_computer(backed_up, tmp_path):
     assert out["copied"] == 2 and titles(new) == ["Port is 9090"]
     [told] = out["skipped"]
     assert "your own folder" in told and "vault" in told
+
+
+def test_a_note_saved_since_the_last_full_backup_is_restored_too(make_cfg, tmp_path, store_for):
+    cfg = make_cfg()
+    s = store_for(cfg)
+    s.write(GLOBAL, "Before", "wombat", {})
+    s.backup()
+    s.write(PROJECT, "First note of a new project", "quokka", {})   # copied at once, but no backup has run since
+    s.close()
+    into = cfgmod.Config(data_dir=tmp_path / "new", min_free_gb=0, warn_free_gb=0, refresh_seconds=0)
+    out = import_notes(into, cfg.backup_dir)
+    assert (out["copied"], out["skipped"]) == (2, [])
+    folders = {p.parent for p in (into.data_dir / "notes").rglob("*.md")}
+    assert folders == {into.write_dir(GLOBAL), into.write_dir(PROJECT)}
+
+
+@pytest.mark.parametrize("manifest", [None, "{}"])
+def test_copies_without_an_entry_in_the_manifest_are_restored(make_cfg, tmp_path, store_for, manifest):
+    cfg = make_cfg()
+    s = store_for(cfg)
+    s.write(GLOBAL, "Only copied as it was saved", "wombat", {})
+    s.close()
+    path = cfg.backup_dir / "notes" / "MANIFEST.json"
+    path.unlink()
+    if manifest:
+        path.write_text(manifest, encoding="utf-8")
+    into = cfgmod.Config(data_dir=tmp_path / "new", min_free_gb=0, warn_free_gb=0, refresh_seconds=0)
+    assert import_notes(into, cfg.backup_dir)["copied"] == 1
+    assert len(list(into.write_dir(GLOBAL).glob("*.md"))) == 1
+
+
+@pytest.mark.parametrize("newer", ["one", "two"])
+def test_of_two_computers_copies_the_newest_version_is_restored(make_cfg, tmp_path, store_for, newer):
+    base = make_cfg().backup_dir
+    for name in ("one", "two"):
+        cfg = cfgmod.Config(data_dir=tmp_path / name, backup_dir=base, min_free_gb=0, warn_free_gb=0, refresh_seconds=0)
+        note = cfg.write_dir(GLOBAL) / "deploy.md"
+        note.parent.mkdir(parents=True)
+        note.write_text(f"# Deploy\n{name}\n", encoding="utf-8")
+        when = 2_000_000_000 if name == newer else 1_000_000_000
+        os.utime(note, (when, when))
+        s = store_for(cfg)
+        s.backup()
+        s.close()
+    into = cfgmod.Config(data_dir=tmp_path / "new", min_free_gb=0, warn_free_gb=0, refresh_seconds=0)
+    out = import_notes(into, base)
+    assert (out["copied"], out["conflicts"]) == (1, [])
+    assert newer in (into.write_dir(GLOBAL) / "deploy.md").read_text(encoding="utf-8")
+
+
+def test_a_link_out_of_the_folder_is_not_imported(other, make_cfg, tmp_path):
+    secret = tmp_path / "secret.txt"
+    secret.write_text("key", encoding="utf-8")
+    try:
+        (other / "notes" / GLOBAL / "linked.md").symlink_to(secret)
+    except OSError:
+        pytest.skip("links need a right this user does not have")
+    out = import_notes(make_cfg(), other)
+    assert out["copied"] == 3 and any("linked.md: a link that leads out" in s for s in out["skipped"])

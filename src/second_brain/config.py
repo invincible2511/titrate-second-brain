@@ -41,7 +41,7 @@ def load_settings(strict: bool = False) -> dict:
     """The user's settings. A missing file is empty; a broken one is empty too, or SettingsError when strict."""
     path = settings_path()
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        return tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except FileNotFoundError:
         return {}
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
@@ -109,6 +109,8 @@ def set_flag(text: str | None, table: str, key: str, on: bool | int) -> str:
     included. Raises ValueError when that cannot be done safely, such as a table set with dotted keys or an inline
     table."""
     value = _toml_value(on)
+    if text and text.startswith("\ufeff"):   # Windows PowerShell and Notepad may write this mark; TOML does not know it
+        return "\ufeff" + set_flag(text[1:], table, key, on)
     if not text:
         return render_settings({table: {key: on}})
     table_re = re.compile(rf"\s*\[\s*{table}\s*\]\s*(#.*)?")

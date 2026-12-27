@@ -91,7 +91,7 @@ def test_a_relevant_prompt_gets_a_pointer_and_the_notice(cfg, tmp_path):
     assert lines[0] == hooks.MEMORY_NOTICE and lines.count(hooks.MEMORY_NOTICE) == 1
     [line] = pointers(text)
     assert line.startswith("[memory] global:") and ": Pin Kafka clients to 3.7 (" in line
-    assert line.endswith("). Open it with memory_get if it applies.")
+    assert line.endswith(")") and "project_dir" in lines[0]
     assert "break the billing" not in text   # a pointer, never the note's text
 
 
