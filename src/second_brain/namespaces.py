@@ -9,7 +9,8 @@ import stat
 from pathlib import Path
 
 from . import owner, team
-from .files import which
+from .files import network_path, which
+from .project import trusted
 from .settings import GLOBAL, Config
 
 
@@ -65,6 +66,9 @@ def _key(url: str | None, top: str | Path | None, d: Path) -> str:
 
 def project_key(directory: str | Path) -> str:
     d = project_dir(directory)
+    away = _elsewhere(d)
+    if away:   # git would go there
+        return _key(None, away, d)
     key = _key(_git(d, "config", "--get", "remote.origin.url"), None, d)
     return key if not key.startswith("path:") else _key(None, _git(d, "rev-parse", "--show-toplevel"), d)
 
@@ -90,6 +94,14 @@ def _small_text(path: Path) -> str | None:
         return None
 
 
+class Elsewhere(Exception):
+    """A .git file points to another computer. Asking whether it is there, as git would, may send the user's sign-in."""
+
+
+def _far(target: Path, dot: Path) -> bool:
+    return network_path(target) and not network_path(dot) and not trusted(dot.parent)
+
+
 def _gitdir(dot: Path) -> tuple[Path, Path] | None:
     """(gitdir, commondir) of a .git folder or of a worktree's or submodule's .git file; None when unsure."""
     if dot.is_dir():
@@ -99,6 +111,8 @@ def _gitdir(dot: Path) -> tuple[Path, Path] | None:
         m = re.fullmatch(r"gitdir: *(\S[^\r\n]*?) *\r?\n?", text or "")
         if not m:
             return None
+        if _far(dot.parent / m[1], dot):
+            raise Elsewhere
         gitdir = (dot.parent / m[1]).resolve()
     if not (gitdir / "HEAD").is_file() or (gitdir / "config.worktree").exists():
         return None
@@ -107,8 +121,21 @@ def _gitdir(dot: Path) -> tuple[Path, Path] | None:
         text = _small_text(gitdir / "commondir")
         if not text or not text.strip():
             return None
+        if _far(gitdir / text.strip(), dot):
+            raise Elsewhere
         common = (gitdir / text.strip()).resolve()
     return gitdir, common
+
+
+def _elsewhere(d: Path) -> Path | None:
+    """The folder at or above d whose .git leads to another computer."""
+    top = next((top for top in (d, *d.parents) if os.path.lexists(top / ".git")), None)
+    try:
+        if top:
+            _gitdir(top / ".git")
+    except Elsewhere:
+        return top
+    return None
 
 
 def _origin(text: str) -> tuple[str | None, str | None] | None:
@@ -159,7 +186,10 @@ def local_key(d: Path) -> str | None:
         if os.path.lexists(dot):
             if boundary:
                 return None
-            dirs = _gitdir(dot)
+            try:
+                dirs = _gitdir(dot)
+            except Elsewhere:
+                return None
             if dirs is None or not owner.owned(top, dot, *dirs):
                 return None
             text = _small_text(dirs[1] / "config")

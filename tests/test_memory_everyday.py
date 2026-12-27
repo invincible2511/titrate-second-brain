@@ -11,6 +11,7 @@ import pytest
 from second_brain import cli, commands, notes, relations, trash
 from second_brain import namespaces as nsmod
 from second_brain.api import Memory, ServerMemory
+from second_brain.files import TITLE_SHOWN
 from second_brain.settings import GLOBAL
 
 KAFKA = "Billing breaks on newer Kafka clients, so every service stays on the pinned version until the fix ships."
@@ -270,6 +271,17 @@ def test_an_obsidian_style_folder_is_linked_too(make_cfg, tmp_path):
         assert (vault / "Kafka.md").exists()
     finally:
         mem.close()
+
+
+def test_a_long_title_is_cut_wherever_notes_are_listed(memory):
+    title = "Wombat " + "very " * 100 + "long"
+    mine = memory.write("Pin Kafka", "See the burrow.", global_note=True)["id"]
+    other = memory.write(title, "They dig. [[Pin Kafka]]", global_note=True)["id"]
+    link = memory.write("Index", f"[[{other}]]", global_note=True)["id"]
+    shown = [memory.get(mine)["linked_from"][0], memory.get(link)["links"][0], memory.search("wombat")["results"][0],
+             next(n for n in memory.recent()["results"] if n["id"] == other)]
+    assert all(n["id"] == other and TITLE_SHOWN - 5 < len(n["title"]) <= TITLE_SHOWN and n["title"].endswith("...") for n in shown)
+    assert memory.get(other)["title"] == title
 
 
 # Forget

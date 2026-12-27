@@ -7,6 +7,12 @@ Notable changes to Titrate Second Brain. The format follows [Keep a Changelog](h
 ### Changed
 
 - Looking up notes for a request starts faster: the version number is read only when you ask for it.
+- Titles longer than 200 characters are shortened in search results, lists and links between notes, so the notes of a project you do not know cannot flood what your AI tool reads.
+
+### Security
+
+- On Windows, a `.git` file that points to another computer is no longer followed, unless you list its folder under `trusted_projects`. The `\??\UNC\` way to write a network path is now recognised as one. Either could have made Windows send your sign-in to that computer.
+- `second-brain forget` shows file names without control characters.
 
 ## [0.1.0] - 2026-12-27
 

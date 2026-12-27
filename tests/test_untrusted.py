@@ -44,6 +44,46 @@ def test_git_is_run_by_its_full_path(tmp_path, git_repo, monkeypatch):
     assert ran and all(os.path.isabs(c) for c in ran)
 
 
+@windows
+@pytest.mark.parametrize("how", ["file", "common"])
+def test_a_git_file_that_leads_to_another_computer_is_not_followed(tmp_path, monkeypatch, how):
+    repo = tmp_path / "app"
+    (repo / "src").mkdir(parents=True)
+    if how == "file":
+        (repo / ".git").write_text("gitdir: //evil/share/app\n", encoding="utf-8")
+    else:
+        (repo / ".git").mkdir()
+        (repo / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+        (repo / ".git" / "commondir").write_text("//evil/share/app\n", encoding="utf-8")
+    real = Path.resolve
+    monkeypatch.setattr(Path, "resolve", lambda p, *a: pytest.fail(f"asked {p}") if files.network_path(p) else real(p, *a))
+    monkeypatch.setattr(nsmod, "_git", lambda *a: pytest.fail("git would follow it"))
+    assert nsmod.local_key(repo / "src") is None
+    assert nsmod.project_key(repo / "src") == f"path:{real(repo)}"
+    monkeypatch.setattr(nsmod, "trusted", lambda folder: folder == repo)
+    with pytest.raises(pytest.fail.Exception, match="evil"):   # a folder the user trusts is followed
+        nsmod.local_key(repo)
+
+
+def test_forget_prints_no_control_characters(make_cfg, capsys):
+    cfg = make_cfg()
+    folder = cfg.data_dir / "notes" / "global"
+    folder.mkdir(parents=True)
+    (folder / "wombat\u202e\x9b.md").write_text("# Wombat\n\nDigs.\n", encoding="utf-8")
+    assert cli.main(["forget", "Wombat"]) == 0 and cli.main(["forget", "--undo"]) == 0
+    assert not {"\u202e", "\x9b"} & set(capsys.readouterr().out)
+
+
+def test_titrate_reads_only_its_own_project_file(tmp_path, monkeypatch):
+    for name in ("titrate.toml", "second-brain.toml"):
+        (tmp_path / name).write_text(f'[memory]\nnotes = "{name[:3]}"\n', encoding="utf-8")
+    assert project.find_project(tmp_path).name == project.file_in(tmp_path).name == "second-brain.toml"
+    monkeypatch.setattr(project.product, "PROJECT", "titrate.toml")
+    assert project.find_project(tmp_path).name == project.file_in(tmp_path).name == "titrate.toml"
+    (tmp_path / "titrate.toml").unlink()
+    assert project.find_project(tmp_path) is None
+
+
 def test_commands_started_in_turn_do_not_look_in_the_current_folder(monkeypatch, capsys):
     monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
     cli.main(["doctor", "--json"])
@@ -52,9 +92,9 @@ def test_commands_started_in_turn_do_not_look_in_the_current_folder(monkeypatch,
 
 @windows
 def test_a_path_on_another_computer_is_told_apart():
-    for path in (r"\\evil\share\x", "//evil/share/x", r"\\?\UNC\evil\share", r"\\.\pipe\x"):
+    for path in (r"\\evil\share\x", "//evil/share/x", r"\\?\UNC\evil\share", r"\\.\pipe\x", r"\??\UNC\evil\share", "/??/unc/evil/share"):
         assert files.network_path(path), path
-    for path in (r"C:\work", r"\\?\C:\work", r"\\wsl.localhost\Ubuntu\home\me", r"\\wsl$\Ubuntu\home", ""):
+    for path in (r"C:\work", r"\\?\C:\work", r"\??\C:\work", r"\\wsl.localhost\Ubuntu\home\me", r"\\wsl$\Ubuntu\home", ""):
         assert not files.network_path(path), path
 
 

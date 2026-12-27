@@ -167,9 +167,9 @@ def forget(cfg: Config, a: argparse.Namespace) -> int:
             print(f"  {_line(n['id'])}", file=sys.stderr)
         return 1
     if a.undo:
-        print(f"Put back: {_line(out['title'])}\n  {display_path(out['path'])}")
+        print(f"Put back: {_line(out['title'])}\n  {printable(display_path(out['path']))}")
     else:
-        print(f"Forgotten: {_line(out['title'])}\n  It is now at {display_path(out['trash'])}\n"
+        print(f"Forgotten: {_line(out['title'])}\n  It is now at {printable(display_path(out['trash']))}\n"
               f"To put it back: {product.COMMAND} forget --undo")
         if out["replaced"]:
             print("It had replaced an older note, which search can show again.")

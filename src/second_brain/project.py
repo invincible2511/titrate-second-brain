@@ -17,10 +17,15 @@ from pathlib import Path
 from . import owner, product
 from .config import settings_path, trusted_projects
 
-PROJECT_FILES = ("second-brain.toml", "titrate.toml")   # in one folder the first that exists counts
 MAX_BYTES = 16 * 1024
 MAX_DOTS = 100   # in one line: Python 3.11 to 3.13 take seconds for one key of thousands of parts
 MAX_IDS = 64   # bounds the work a hostile file causes on every prompt
+
+
+def project_files() -> tuple[str, ...]:
+    """The names a project file may have; in one folder the first that exists counts. Titrate reads only its own, so
+    that no second file can say something its other commands do not see."""
+    return tuple(dict.fromkeys((product.PROJECT, "titrate.toml")))
 
 
 class ProjectError(Exception):
@@ -107,12 +112,12 @@ def _walk(start: Path, report: bool) -> tuple[Path | None, list[tuple[Path, str]
         start, home = start.resolve(), _home(str(Path.home()))
     except (OSError, RuntimeError):
         return None, []
-    own, skipped, above = settings_path(), [], False
+    own, skipped, above, names = settings_path(), [], False, project_files()
     for folder in (start, *start.parents):
         root = folder.parent == folder
         if (root or above) and not report:
             break
-        for path in (folder / name for name in PROJECT_FILES):
+        for path in (folder / name for name in names):
             try:
                 st = os.lstat(path)
             except (OSError, ValueError):
@@ -147,7 +152,7 @@ def skipped_projects(start: Path) -> list[tuple[Path, str]]:
 
 def file_in(folder: Path) -> Path:
     """The project file of this folder, whether it exists or not."""
-    return next((path for name in PROJECT_FILES if (path := folder / name).exists()), folder / product.PROJECT)
+    return next((path for name in project_files() if os.path.lexists(path := folder / name)), folder / product.PROJECT)
 
 
 def _notes_rel(value) -> str | None:

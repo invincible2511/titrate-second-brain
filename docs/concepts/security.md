@@ -70,7 +70,7 @@ Once an AI tool reads a note, its text becomes part of what the tool sends to it
 
 **Project scoping keeps sessions focused, not apart.** A tool sees the notes of the project its `project_dir` maps to, that project's team notes, and `global`. But the tool chooses `project_dir`, so it can pass any folder on the machine and see that project's notes. Treat every connected tool as able to read all your notes. The memory tools have no argument that names another project, so reaching one at least needs a real folder that maps to it.
 
-**No other computer is asked.** On Windows, only checking a path such as `\\server\share` connects to that server and may send your sign-in. A tool that passes one as `project_dir`, perhaps because a note told it to, gets an error, unless you list the folder in `trusted_projects`.
+**No other computer is asked.** On Windows, only checking a path such as `\\server\share` connects to that server and may send your sign-in. A tool that passes one as `project_dir`, perhaps because a note told it to, gets an error, unless you list the folder in `trusted_projects`. A `.git` file that points to another computer, as one from an unpacked archive can, is not followed either; to work in such a folder, list it under `trusted_projects`.
 
 **What a tool can write.** `memory_write` only creates new files; it never edits or deletes one. A tool chooses a note's title and text, never its path: the file name is the date and the title reduced to lowercase letters, digits and dashes, at most 60 characters, and namespace folder names are encoded so they cannot hold `..` or a path separator. A team note goes into the project's team folder and nowhere else; you review it before committing it.
 

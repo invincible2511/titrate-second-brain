@@ -9,6 +9,8 @@ from pathlib import Path
 
 from . import product
 
+TITLE_SHOWN = 200
+
 
 def plain_path(path: Path | str) -> str:
     """The absolute path without the Windows extended-length prefix, as tools and people expect it."""
@@ -48,6 +50,8 @@ def network_path(path: Path | str) -> bool:
     """A path to another computer (\\\\server\\share). On Windows only asking whether it exists connects there and may send
     the user's sign-in. Folders of WSL on this computer look the same but are local."""
     text = str(path).replace("/", chr(92)).lower()
+    if text.startswith("\\??\\"):   # the system's own spelling of the prefix below
+        text = "\\\\?\\" + text[4:]
     local = ("\\\\wsl.localhost\\", "\\\\wsl$\\")
     drive = text.startswith("\\\\?\\") and text[5:6] == ":"
     return os.name == "nt" and text.startswith("\\\\") and not text.startswith(local) and not drive
@@ -56,6 +60,12 @@ def network_path(path: Path | str) -> bool:
 def printable(text: str) -> str:
     """Text from a file or a file name, safe to show in a terminal: no escape codes or line breaks."""
     return "".join(c if c.isprintable() else " " for c in text)
+
+
+def short_title(text: str) -> str:
+    """A note's title for a list: anyone may have written it, and each one costs the reader tokens."""
+    text = text or ""
+    return text if len(text) <= TITLE_SHOWN else text[:TITLE_SHOWN - 3].rstrip() + "..."
 
 
 def notes_text(count: int) -> str:

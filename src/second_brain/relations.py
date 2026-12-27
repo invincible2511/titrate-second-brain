@@ -12,6 +12,7 @@ from collections import Counter
 from difflib import SequenceMatcher
 from itertools import islice
 
+from .files import short_title
 from .query import STOP, hidden_rule, in_list
 
 LINK = re.compile(r"\[\[([^\[\]\r\n]{1,300})\]\]")
@@ -62,7 +63,7 @@ def links(db: sqlite3.Connection, nid: str, ns: str, body: str, namespaces: list
     for link in list(dict.fromkeys(LINK.findall(body)))[:MAX_LOOKED]:
         note = _target(db, link, ns, namespaces)
         if note and note["id"] != nid:
-            out.setdefault(note["id"], {"id": note["id"], "title": note["title"]})
+            out.setdefault(note["id"], {"id": note["id"], "title": short_title(note["title"])})
             if len(out) == MAX_LINKS:
                 break
     return list(out.values())
@@ -90,7 +91,7 @@ def linked_from(db: sqlite3.Connection, nid: str, title: str, stem: str, namespa
                 tried += 1
                 note = _target(db, link, ns, namespaces)
                 if note and note["id"] == nid:
-                    out.append({"id": other, "title": other_title})
+                    out.append({"id": other, "title": short_title(other_title)})
                     break
         if len(out) == MAX_LINKS:
             break
@@ -135,5 +136,5 @@ def near_copy(db: sqlite3.Connection, namespaces: list[str], title: str, body: s
     hidden = hidden_rule(db, namespaces)
     for nid, ns, old_title, stem, old_body in rows:
         if _same(words, _said(old_title, old_body)) and not hidden(nid, ns, stem, old_title):
-            return {"id": nid, "title": old_title}
+            return {"id": nid, "title": short_title(old_title)}
     return None

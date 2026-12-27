@@ -25,6 +25,7 @@ from pathlib import Path
 from . import namespaces as nsmod
 from . import notes, relations, team, usage
 from .config import settings_path
+from .files import short_title
 from .locks import _lock, _unlock, file_lock  # noqa: F401  (file_lock is imported from here too)
 from .project import _is_link, file_in
 from .query import fts_query, hidden_rule, in_list
@@ -645,7 +646,7 @@ class Store:
                 for nid, ns, title, typ, date, stem, mtime_ns, snip, _ in self.db.execute(sql, args):
                     if hidden(nid, ns, stem, title):
                         continue
-                    hit = {"id": nid, "namespace": ns, "title": title, "type": typ, "date": date, "snippet": snip}
+                    hit = {"id": nid, "namespace": ns, "title": short_title(title), "type": typ, "date": date, "snippet": snip}
                     if with_modified:
                         hit["modified"] = _iso_ns(mtime_ns)
                     hits.append(hit)
@@ -717,8 +718,8 @@ class Store:
                     if skip:
                         skip -= 1
                         continue
-                    items.append({"id": nid, "namespace": ns, "title": title, "type": typ or "", "date": date,
-                                  "modified": _iso_ns(mtime_ns)})
+                    items.append({"id": nid, "namespace": ns, "title": short_title(title), "type": typ or "",
+                                  "date": date, "modified": _iso_ns(mtime_ns)})
                     if len(items) > limit:  # one extra visible row proves there is a next page
                         break
             finally:
