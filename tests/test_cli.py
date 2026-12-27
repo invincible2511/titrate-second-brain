@@ -29,5 +29,5 @@ def test_it_runs_as_a_module():
 
 def test_importing_the_package_stays_cheap():
     # importlib.metadata costs over 100 ms, which the recall hook cannot afford.
-    code = "import sys, second_brain; sys.exit('importlib.metadata' in sys.modules)"
+    code = "import sys; from second_brain import cli; cli.build_parser(); sys.exit('importlib.metadata' in sys.modules)"
     assert subprocess.run([sys.executable, "-S", "-c", f"import sys; sys.path[:0] = {sys.path!r}; {code}"]).returncode == 0

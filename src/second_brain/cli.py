@@ -201,10 +201,18 @@ def _days(text: str) -> int:
     return n
 
 
+class _Version(argparse.Action):
+    """Looks the version up only when asked: that takes longer than all the rest of the hook, which starts here too."""
+
+    def __call__(self, parser, *_) -> None:
+        print(f"second-brain {second_brain.__version__}")
+        parser.exit()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="second-brain",
                                      description="Notes on your own computer that your AI tools can find again.")
-    parser.add_argument("--version", action="version", version=f"second-brain {second_brain.__version__}")
+    parser.add_argument("--version", action=_Version, nargs=0, help="show program's version number and exit")
     sub = parser.add_subparsers(dest="command", metavar="command", parser_class=_Parser)
     setup = sub.add_parser("setup", help="guided setup: connect your AI tools")
     setup.set_defaults(func=cmd_setup)
