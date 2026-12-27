@@ -31,7 +31,7 @@ The memory tools take about 670 tokens per session. A pointer adds about 43, onl
 
 ## Can I bring my existing notes?
 
-Notes from knowledge-mcp can be imported with one command. For other Markdown notes, there is no importer yet.
+Yes, if they are Markdown files. Tell it which folder they are in and they are searched where they are: nothing is copied or changed. See [notes you already have](https://invincible2511.github.io/titrate/how-to/use-memory/#bring-notes-you-already-have).
 
 ## How do I stop using it?
 
