@@ -4,6 +4,8 @@ Notable changes to Titrate Second Brain. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-27
+
 The first release. The memory that was built and tested inside [Titrate](https://github.com/invincible2511/titrate) is now a program of its own.
 
 ### Added
