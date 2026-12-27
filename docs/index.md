@@ -1,8 +1,4 @@
 ---
-template: home.html
-hide:
-  - navigation
-  - toc
 title: "Local memory for Claude Code and AI tools"
 description: "A free, local second brain for Claude Code, Codex, Cursor and other AI tools. Notes stay on your computer as Markdown files your AI can search."
 ---

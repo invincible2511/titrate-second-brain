@@ -1,0 +1,63 @@
+---
+import site from '../../site.mjs';
+---
+
+<section class="top">
+	<div class="words">
+		<h1 id="_top">Your AI tools, with a memory you own</h1>
+		<p>Save a decision once, and Claude Code or any other MCP tool can find it again in a later session. Your notes are plain Markdown files on your computer. No account, no cloud, free.</p>
+		<p class="buttons">
+			<a class="go first" href={`${site.base}/use-it-today/`}>Use it today</a>
+			<a class="go" href={`${site.base}/how-it-works/`}>How it works</a>
+		</p>
+		<p class="status">It works today inside <a href="https://invincible2511.github.io/titrate/">Titrate</a>. A package of its own comes next, and notes you save now will keep working.</p>
+	</div>
+
+	<form class="demo" autocomplete="off">
+		<fieldset>
+			<legend>You ask, in a new session</legend>
+			<label><input type="radio" name="ask" value="kafka" checked /><span>can we upgrade the kafka clients now?</span></label>
+			<label><input type="radio" name="ask" value="test" /><span>the checkout test is flaky again, raise the timeout</span></label>
+			<label><input type="radio" name="ask" value="notes" /><span>draft release notes for customers</span></label>
+			<label><input type="radio" name="ask" value="none" /><span>make the header sticky on scroll</span></label>
+		</fieldset>
+		<div class="out" aria-live="polite">
+			<article data-for="kafka">
+				<h2>Pin Kafka clients to 3.7</h2>
+				<p>Kafka clients 3.8 drop idle connections behind our proxy, and consumers stall without an error. Stay on 3.7 until the proxy is replaced.</p>
+				<p class="file">2026-12-27-pin-kafka-clients-to-3-7.md</p>
+			</article>
+			<article data-for="test">
+				<h2>Checkout test fails on Mondays</h2>
+				<p>The test builds next week's date from the server clock, which runs on UTC. Freeze the clock in the test instead of raising the timeout.</p>
+				<p class="file">2026-12-27-checkout-test-fails-on-mondays.md</p>
+			</article>
+			<article data-for="notes">
+				<h2>Write release notes for customers</h2>
+				<p>Lead with what a customer can now do. Leave out ticket numbers and internal names. Three bullets at most.</p>
+				<p class="file">2026-12-27-write-release-notes-for-customers.md</p>
+			</article>
+			<article data-for="none">
+				<h2>No note fits</h2>
+				<p>So nothing is added, and it costs no tokens.</p>
+			</article>
+		</div>
+		<p class="small">Three sample notes, matched by the real recall in Claude Code. It shows the title; Claude opens the note if it applies.</p>
+	</form>
+</section>
+
+<style>
+	.top { display: grid; gap: 2.5rem; padding-block: 1.5rem 3rem; }
+	h1 { font-size: clamp(2.1rem, 1.2rem + 3.6vw, 3.4rem); line-height: 1.08; letter-spacing: -0.028em; font-weight: 700; color: var(--sl-color-white); text-wrap: balance; }
+	.words { min-width: 0; }
+	.words p { margin-top: 1.2rem; font-size: 1.12rem; max-width: 34em; line-height: 1.6; }
+	.words .buttons { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.6rem; font-size: 1rem; }
+	.words .status { font-size: 0.95rem; color: var(--sl-color-gray-3); }
+	.words .status a { color: var(--sl-color-text-accent); }
+	.demo .file { font-family: var(--__sl-font-mono); font-size: 0.8rem; color: var(--sl-color-gray-3); overflow-wrap: anywhere; }
+	.demo:has([value='kafka']:checked) [data-for='kafka'],
+	.demo:has([value='test']:checked) [data-for='test'],
+	.demo:has([value='notes']:checked) [data-for='notes'],
+	.demo:has([value='none']:checked) [data-for='none'] { visibility: visible; }
+	@media (min-width: 60rem) { .top { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 4rem; align-items: center; padding-block: 3.5rem 4.5rem; } }
+</style>
