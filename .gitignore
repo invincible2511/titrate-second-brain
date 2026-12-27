@@ -1,3 +1,28 @@
-node_modules/
-.venv/
+# Python
 __pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+
+# Website
+node_modules/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local environment and logs
+.env
+.env.*
+*.log
+
+# Personal AI assistant settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Private list of names that must never appear in the repo (see tests/test_privacy.py)
+.blocked-terms

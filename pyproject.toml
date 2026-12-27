@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "titrate-second-brain"
+version = "0.1.0.dev0"
+description = "A local second brain for Claude Code, Codex, Cursor and any MCP client: your notes as Markdown files on your own computer, found again by your AI tools. No cloud, no account."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Ajinkya Ashokrao Pawar" }]
+keywords = [
+    "ai-agents", "ai-memory", "claude", "claude-code", "codex", "cursor", "knowledge-base", "local-first", "markdown",
+    "mcp", "mcp-server", "memory", "notes", "obsidian", "second-brain",
+]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = []
+
+[project.scripts]
+second-brain = "second_brain.cli:main"
+titrate-second-brain = "second_brain.cli:main"   # so `uvx titrate-second-brain` finds a command of the same name
+
+[project.urls]
+Homepage = "https://invincible2511.github.io/titrate-second-brain/"
+Documentation = "https://invincible2511.github.io/titrate-second-brain/"
+Source = "https://github.com/invincible2511/titrate-second-brain"
+Issues = "https://github.com/invincible2511/titrate-second-brain/issues"
+Changelog = "https://github.com/invincible2511/titrate-second-brain/blob/main/CHANGELOG.md"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/second_brain"]
+
+[tool.hatch.build.targets.sdist]
+# The leading slash means the top folder only; without it, names like README.md match in every folder.
+include = ["/src", "/tests", "/tools", "/LICENSE", "/README.md", "/CHANGELOG.md", "/requirements-dev.txt", "/ruff.toml"]
