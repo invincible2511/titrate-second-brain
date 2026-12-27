@@ -160,6 +160,10 @@ def render(data: dict) -> str:
     linked = [name for name, on in data["connections"].items() if on]
     lines += ["", f"AI tools found: {', '.join(data['tools']) or 'none'}",
               f"Connected: {', '.join(linked) or f'none yet (run: {product.COMMAND} setup)'}"]
+    if data["connections"].get("Claude Code plugin") and (data["connections"].get("Claude Code hook")
+                                                          or data["connections"].get("Claude Code MCP")):
+        lines.append(f"The plugin and `{product.COMMAND} connect` both connect Claude Code, so notes and tools come twice;"
+                     f" keep one ({product.COMMAND} uninstall --keep-data leaves only the plugin)")
     if data["titrate_memory_on"]:
         lines.append("Titrate's memory is on too, so a tool connected to both gets notes twice; to stop that: titrate memory off")
     project = data["project"]

@@ -4,38 +4,26 @@
 
 **A local second brain for Claude Code, Codex and other AI agents.** Your notes stay on your computer as plain Markdown files, and your AI tools can search, read and add to them through MCP. No cloud, no account, no telemetry.
 
-> **Status: in development, not ready to install.** The memory engine has moved here from [Titrate](https://github.com/invincible2511/titrate); setup works, and the guides come next. Until the first release, use the same features inside Titrate, as below.
+> **Status: in development, not released yet.** The features below are built and tested here. Until the first release, use the memory in [Titrate](https://github.com/invincible2511/titrate); notes saved there open here too.
 
-## What works today, in Titrate
+## Features
 
 - **Memory across sessions**: save a decision, a root cause or a preference once, and find it again in a later session or another AI tool.
-- **Markdown files you own**: read, edit or back them up with any editor. The search index can always be rebuilt from them.
-- **Fast local search** with SQLite full-text search. No model and no network call.
-- **An MCP memory server** for any MCP client.
-- **Notes sorted by project**, plus global ones, and optional shared notes for a team.
-
-To use it now:
-
-```bash
-uv tool install "titrate-ai[mcp]"    # or: pip install "titrate-ai[mcp]"
-titrate memory on
-titrate install
-```
-
-See the [website](https://invincible2511.github.io/titrate-second-brain/) for how to use it and how it works.
-
-## Planned here
-
-- A package of its own, for people who want only the second brain
-- Quick capture from the command line
-- A check for duplicates when a note is saved
-- Links between notes
-
-Notes saved with Titrate today will keep working.
+- **Works with your tools**: guided setup connects Claude Code, Claude Desktop, Codex, Cursor, VS Code, Windsurf, Gemini CLI and OpenCode, whichever of them you have.
+- **Pointers in Claude Code**: when a note clearly fits a request, Claude gets a short pointer to it. When none does, it costs nothing.
+- **Small**: the five memory tools cost about 670 tokens a session.
+- **Quick capture**: `second-brain add "Deploy on Tuesdays"`, or pipe Markdown into it.
+- **Links**: write `[[another note]]`, and opening a note lists what it links to and what links to it.
+- **No second copies**: when a note already says the same, you are told which one.
+- **Forget, with a way back**: `second-brain forget` moves a note to a trash folder, and `--undo` puts it back. AI tools can add notes but never change or delete one.
+- **Your own folders**: name a Markdown folder, such as an Obsidian vault, in the settings, and it is searched where it is.
+- **Projects and teams**: notes belong to a project or to all of them, and a project can share notes in its repository.
+- **Markdown files you own**: read or edit them with any editor. The search index can always be rebuilt from them.
+- **Safe setup**: changes only the tools you have, backs up every settings file it edits, and `second-brain uninstall` removes what it added and keeps your notes.
 
 ## Follow along
 
-Watch this repository's releases to hear when the first version is out. Ideas are welcome in [issues](https://github.com/invincible2511/titrate-second-brain/issues).
+Watch this repository's releases to hear when the first version is out. The [website](https://invincible2511.github.io/titrate-second-brain/) shows how it works. Ideas are welcome in [issues](https://github.com/invincible2511/titrate-second-brain/issues).
 
 ## Licence
 

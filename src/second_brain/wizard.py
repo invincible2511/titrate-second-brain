@@ -6,6 +6,7 @@ imported only here: the recall hook never pays for it.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -57,7 +58,9 @@ def install_command(out) -> str | None:
         return None
     exe, reason = connect.find_executable()
     if not exe:
-        out(f"Installed, but {reason}. Open a new terminal (or run `uv tool update-shell`), then run `second-brain setup`.")
+        out(f"Installed, but {reason}. Open a new terminal, then run `second-brain setup`.")
+    elif Path(exe).parent not in [Path(p) for p in os.environ.get("PATH", "").split(os.pathsep) if p]:
+        out("Tip: run `uv tool update-shell` and open a new terminal, so the second-brain command is found there.")
     return exe
 
 
@@ -79,7 +82,7 @@ def run(ask=None, out=print, home: Path | None = None) -> int:
 
     choices = [(f"Let your AI tools search and save notes (MCP server, about {mcp_tokens() or 670} tokens per session)",
                 "mcp", True)]
-    if connect.claude_dir(home).exists():
+    if connect.uses_claude_hook(home):
         choices.insert(0, ("Point Claude Code to a note when one fits your request (0 tokens until one does)", "hook", True))
     chosen = ask.checkbox("How should it connect? (space to tick, enter to go on)", choices)
     hook, mcp = "hook" in chosen, "mcp" in chosen

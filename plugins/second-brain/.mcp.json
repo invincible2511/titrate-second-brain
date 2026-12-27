@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "second-brain": {
+      "command": "uvx",
+      "args": ["--from", "titrate-second-brain==0.1.0", "second-brain", "mcp"]
+    }
+  }
+}

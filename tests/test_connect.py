@@ -1,9 +1,10 @@
 import json
+import os
 import subprocess
 
 import pytest
 
-from second_brain import cli, config, connect
+from second_brain import cli, config, connect, doctor
 
 EXE = "/opt/second-brain/bin/second-brain"
 CODEX = "/fake/bin/codex"
@@ -150,6 +151,45 @@ def test_cli_connect_needs_a_lasting_command(home, capsys):
     (home / ".claude").mkdir()
     assert cli.main(["connect", "--yes"]) == 2
     assert "uv tool install titrate-second-brain" in capsys.readouterr().err
+
+
+def a_command(folder):
+    folder.mkdir(parents=True)
+    path = folder / ("second-brain.exe" if os.name == "nt" else "second-brain")
+    path.write_text("", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def test_an_installed_command_is_found_behind_a_temporary_one(home, monkeypatch):
+    npx = a_command(home / ".npm" / "_npx" / "1a2b" / "node_modules" / ".bin").parent
+    uvx = a_command(home / "cache" / "archive-v0" / "xyz" / "bin").parent
+    monkeypatch.setenv("PATH", os.pathsep.join(map(str, (npx, uvx))))
+    assert connect.find_executable()[0] is None and "temporary" in connect.find_executable()[1]
+    real = a_command(home / "bin")
+    monkeypatch.setenv("PATH", os.pathsep.join(map(str, (npx, uvx, real.parent))))
+    assert connect.Path(connect.find_executable()[0]) == real
+
+
+def test_a_command_uv_installed_is_found_before_its_folder_is_on_the_path(home, monkeypatch):
+    real, which = a_command(home / "uv" / "bin"), connect.shutil.which
+    monkeypatch.setattr(connect.shutil, "which", lambda name, path=None: "/fake/uv" if name == "uv" else which(name, path=path))
+    monkeypatch.setattr(connect.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, f"{real.parent}\n", ""))
+    assert connect.Path(connect.find_executable()[0]) == real
+
+
+def test_the_plugin_already_connects_claude_code(home):
+    (home / ".cursor").mkdir()
+    (home / ".claude").mkdir()
+    settings = home / ".claude" / "settings.json"
+    settings.write_text(json.dumps({"enabledPlugins": {"second-brain@titrate-second-brain": True}}), encoding="utf-8")
+    assert connect.plugin_enabled(home) and connect.connections(home)["Claude Code plugin"]
+    assert [c["tool"] for c in connect.connect(home, EXE, hook=True, mcp=True)] == ["Cursor"]
+    settings.write_text(json.dumps({"enabledPlugins": {"second-brain@titrate-second-brain": False}}), encoding="utf-8")
+    connect.connect(home, EXE, hook=True, mcp=False)
+    assert "keep one" not in doctor.render(doctor.report(home=home))
+    settings.write_text(json.dumps({**read(settings), "enabledPlugins": {"second-brain@titrate-second-brain": True}}), encoding="utf-8")
+    assert "keep one" in doctor.render(doctor.report(home=home))
 
 
 def test_cli_connect_dry_run_changes_nothing(home, capsys):

@@ -81,15 +81,34 @@ def mcp_targets(home: Path, exe: str) -> list[dict]:
 
 def find_executable() -> tuple[str | None, str]:
     """An absolute path to a lasting `second-brain` command, or None with the reason."""
-    exe = shutil.which(NAME)
-    if not exe:
-        return None, f"the {NAME} command is not on PATH; install it with: {INSTALL_COMMAND}"
-    lowered = exe.replace(os.sep, "/").lower()
-    if "/archive-v0/" in lowered or "/uv/cache/" in lowered or "/.cache/uv/" in lowered:
+    # Every folder on PATH, not the first match: uvx and npx put their own short-lived copy in front of an installed one.
+    found = [exe for folder in os.environ.get("PATH", "").split(os.pathsep) if folder
+             for exe in [shutil.which(NAME, path=folder)] if exe]
+    lasting = next((exe for exe in found if not _temporary(exe)), None) or _uv_command()
+    if lasting:
+        # absolute(), not resolve(): a package manager's symlink keeps working after upgrades, its target may not.
+        return str(Path(lasting).absolute()), ""
+    if found:
         return None, (f"{NAME} is running from a temporary uvx environment; install it for good with: "
                       f"{INSTALL_COMMAND}")
-    # absolute(), not resolve(): a package manager's symlink keeps working after upgrades, its target may not.
-    return str(Path(exe).absolute()), ""
+    return None, f"the {NAME} command is not on PATH; install it with: {INSTALL_COMMAND}"
+
+
+def _temporary(exe: str) -> bool:
+    path = exe.replace(os.sep, "/").lower()
+    return any(part in path for part in ("/archive-v0/", "/uv/cache/", "/.cache/uv/", "/_npx/"))
+
+
+def _uv_command() -> str | None:
+    """The command `uv tool install` made, also while its folder is not on PATH yet, as right after installing uv."""
+    uv = shutil.which("uv")
+    if not uv:
+        return None
+    try:
+        folder = subprocess.run([uv, "tool", "dir", "--bin"], capture_output=True, text=True, timeout=30).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return shutil.which(NAME, path=folder) if folder else None
 
 
 def _read_json(path: Path) -> tuple[dict | None, str]:
@@ -339,8 +358,19 @@ def codex_mcp(action: str, path: Path, exe: str = "") -> dict:
     return _run_mcp_cli(record, action, cmd, env={**os.environ, "CODEX_HOME": str(path.parent)})
 
 
+def plugin_enabled(home: Path) -> bool:
+    """Our Claude Code plugin brings the hook and the MCP server itself."""
+    data, _ = _read_json(claude_dir(home) / "settings.json")
+    plugins = (data or {}).get("enabledPlugins")
+    return isinstance(plugins, dict) and any(on is True and name.startswith(f"{NAME}@") for name, on in plugins.items())
+
+
+def uses_claude_hook(home: Path) -> bool:
+    return claude_dir(home).exists() and not plugin_enabled(home)
+
+
 def _uses_claude_mcp(home: Path) -> bool:
-    return claude_dir(home).exists() and bool(shutil.which("claude"))
+    return uses_claude_hook(home) and bool(shutil.which("claude"))
 
 
 def _uses_codex_mcp(home: Path) -> bool:
@@ -375,7 +405,8 @@ def connections(home: Path) -> dict[str, bool]:
     def listed(keys: list[str]):
         return lambda data: NAME in (_container(data, keys, create=False) or {})
 
-    found = {"Claude Code hook": has(claude_dir(home) / "settings.json", hooked),
+    found = {"Claude Code plugin": plugin_enabled(home),
+             "Claude Code hook": has(claude_dir(home) / "settings.json", hooked),
              "Claude Code MCP": has(claude_state(home), listed(["mcpServers"])),
              "Codex MCP": NAME in (_codex_servers(codex_dir(home) / "config.toml") or {})}
     for target in mcp_targets(home, NAME):
@@ -387,7 +418,7 @@ def connections(home: Path) -> dict[str, bool]:
 def plan(home: Path, hook: bool, mcp: bool) -> list[str]:
     """What connect would do, in plain words, without changing anything."""
     steps = []
-    if hook and claude_dir(home).exists():
+    if hook and uses_claude_hook(home):
         steps.append(f"Claude Code: add the recall hook to {claude_dir(home) / 'settings.json'}")
     if mcp:
         if _uses_claude_mcp(home):
@@ -418,7 +449,7 @@ def _record(change: dict) -> None:
 def connect(home: Path, exe: str, hook: bool, mcp: bool) -> list[dict]:
     """Connect the installed tools; each change is recorded as it is made."""
     steps = []
-    if hook and claude_dir(home).exists():
+    if hook and uses_claude_hook(home):
         steps.append(("Claude Code", lambda: add_claude_hook(home, exe)))
     if mcp:
         if _uses_claude_mcp(home):

@@ -1,7 +1,11 @@
 # Publishes a release when a version tag (v0.1.0, for example) is pushed.
 # PyPI trusted publishing needs a one-time setup on pypi.org for project titrate-second-brain: owner invincible2511,
-# repository titrate-second-brain, workflow release.yml, environment pypi. No stored passwords or tokens are used. The
-# environment accepts v* tags only and needs a maintainer's approval.
+# repository titrate-second-brain, workflow release.yml, environment pypi. No stored passwords or tokens are used.
+# npm trusted publishing is set up on npmjs.com for project titrate-second-brain: owner invincible2511, repository
+# titrate-second-brain, workflow release.yml, environment npm. The job runs only while the repository variable
+# NPM_TRUSTED_PUBLISHING is true. The publisher there must allow direct publish, not only stage publish. Both
+# environments, pypi and npm, accept v* tags only and need a maintainer's approval; both jobs wait at the same time, so
+# one review covers both.
 name: Release
 
 on:
@@ -24,9 +28,11 @@ jobs:
         # A PyPI release cannot be undone, so a tag pushed on any other branch stops here.
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_REF_NAME is not on main"; exit 1; }
       - name: The tag must match the package version
+        # Checked here, before either registry is approved; release.py also checks npm/package.json and its README.
         run: |
           version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
           test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
+          python3 tools/release.py check
       - run: uv build
       - name: The wheel installs and works
         run: |
@@ -55,6 +61,72 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           skip-existing: true   # a re-run after a later step failed must not fail here
+
+  npm:
+    # Approved alongside pypi, but the launcher runs titrate-second-brain of its own version, so it is published only once
+    # PyPI serves that version. If PyPI is rejected or fails, this job fails without publishing.
+    needs: build
+    if: vars.NPM_TRUSTED_PUBLISHING == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/titrate-second-brain
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - name: Wait until PyPI serves this version
+        run: |
+          wheel="titrate_second_brain-${GITHUB_REF_NAME#v}-py3-none-any.whl"
+          for _ in $(seq 60); do
+            curl -fsS https://pypi.org/simple/titrate-second-brain/ | grep -qF "$wheel" && exit 0
+            sleep 10
+          done
+          echo "PyPI does not serve $wheel after 10 minutes; re-run this job once it does."
+          exit 1
+      - name: Publish the npm launcher
+        working-directory: npm
+        run: |
+          test "$(node -p 'require("./package.json").version')" = "${GITHUB_REF_NAME#v}"
+          npm install -g npm@11.7.0
+          npm publish --access public
+
+  plugin:
+    # The plugin runs the published package, so it moves to a version only once PyPI has it. A pull request keeps the
+    # change reviewable; its checks do not run on pull requests opened by this token, so the plugin tests run here.
+    needs: pypi
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Point the plugin at this release and open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python3 tools/bump_plugin.py "$version"
+          if git diff --quiet; then echo "The plugin already runs $version"; exit 0; fi
+          PYTHONPATH=src uv run --no-project --python 3.12 --with pytest --with mcp --with questionary python -m pytest -q tests/test_plugin.py
+          branch="plugin-$version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -qam "chore(plugin): point the plugin at $version"
+          git push -q origin "$branch"
+          body="titrate-second-brain $version is on PyPI, so the Claude Code plugin and its docs can run it. The plugin tests passed in the release run."
+          gh pr create --base main --head "$branch" --title "chore(plugin): point the plugin at $version" --body "$body"
 
   github-release:
     needs: pypi

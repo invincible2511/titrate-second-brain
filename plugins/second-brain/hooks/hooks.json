@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx",
+            "args": ["--from", "titrate-second-brain==0.1.0", "second-brain", "hook", "claude-code"],
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

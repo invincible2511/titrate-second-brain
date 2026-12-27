@@ -105,3 +105,19 @@ jobs:
       - name: End-to-end scenarios in a throwaway home folder, beside the released Titrate
         shell: bash
         run: uv run --no-project --python 3.12 python tools/e2e.py "$(ls "$PWD"/dist/*.whl)" "$RUNNER_TEMP/e2e" --titrate 0.8.0
+      - name: The npm launcher runs the same wheel through uvx
+        shell: bash
+        run: SECOND_BRAIN_FROM="$(ls "$PWD"/dist/*.whl)" node npm/bin/second-brain.js --version | grep -E "^second-brain [0-9]"
+      - name: The install script installs it
+        shell: bash
+        env:
+          UV_PRERELEASE: allow   # the wheel built here is a development version
+        run: |
+          export UV_FIND_LINKS=dist UV_TOOL_BIN_DIR="$RUNNER_TEMP/bin" UV_TOOL_DIR="$RUNNER_TEMP/tools"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            powershell -ExecutionPolicy ByPass -File install.ps1 < /dev/null | tee install.log
+          else
+            sh install.sh | tee install.log
+          fi
+          grep -q "Done. Run 'second-brain setup'" install.log
+          "$RUNNER_TEMP/bin/second-brain" --version | grep -E "^second-brain [0-9]"

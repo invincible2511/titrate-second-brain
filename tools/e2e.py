@@ -162,6 +162,31 @@ if titrate_version:
           "uninstalling Titrate leaves the second brain connected")
     shutil.rmtree(base / "titrate", ignore_errors=True)
 
+# The first run most people see: `uvx titrate-second-brain`, or npx, with nothing installed yet.
+uvbin, fresh = work / "uvbin", work / "fresh"
+uvbin.mkdir()
+(fresh / ".cursor").mkdir(parents=True)
+for name in ("uv", "uvx"):
+    shutil.copy2(shutil.which(name), uvbin)
+cache = subprocess.run([uv, "cache", "dir"], capture_output=True, text=True, check=True).stdout.strip()
+first = {**env, "HOME": str(fresh), "USERPROFILE": str(fresh), "APPDATA": str(fresh / "roaming"), "LOCALAPPDATA": str(fresh / "local"),
+         "XDG_CONFIG_HOME": str(fresh / ".config"), "XDG_CACHE_HOME": str(fresh / ".cache"), "PATH": str(uvbin) + os.pathsep + system,
+         "UV_CACHE_DIR": cache, "UV_TOOL_DIR": str(work / "tools"), "UV_TOOL_BIN_DIR": str(work / "toolbin"),
+         "UV_PYTHON": str(py), "UV_FIND_LINKS": str(wheel.parent), "UV_PRERELEASE": "allow"}
+YES = """
+from second_brain import wizard
+class Yes:
+    def confirm(self, message, default=True): return True
+    def checkbox(self, message, choices): return [value for _, value, _ in choices]
+raise SystemExit(wizard.run(ask=Yes()))
+"""
+done = subprocess.run([str(uvbin / f"uvx{suffix}"), "--from", str(wheel), "python", "-c", YES], env=first, cwd=work,
+                      capture_output=True, text=True, encoding="utf-8", timeout=300)
+cursor = fresh / ".cursor" / "mcp.json"
+command = load(cursor)["mcpServers"]["second-brain"]["command"] if cursor.exists() else ""
+check(done.returncode == 0 and Path(command).parent == work / "toolbin" and Path(command).exists(),
+      "a first run through uvx installs the command and connects it" + ("" if done.returncode == 0 else f"\n{done.stdout}{done.stderr}"))
+
 count = len(list((data / "memory" / "notes").rglob("*.md")))
 code, out = run("uninstall", "--keep-data")
 check(code == 0 and f"Kept your {count} note" in out, "uninstall says the notes stay")

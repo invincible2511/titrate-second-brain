@@ -1,0 +1,26 @@
+{
+  "name": "titrate-second-brain",
+  "version": "0.1.0",
+  "description": "A local second brain for Claude Code, Codex, Cursor and any MCP client: your notes as Markdown files on your own computer, found again by your AI tools. No cloud, no account.",
+  "bin": {
+    "second-brain": "bin/second-brain.js"
+  },
+  "files": [
+    "bin"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "ai-agents", "ai-memory", "claude", "claude-code", "codex", "cursor", "knowledge-base", "local-first", "markdown",
+    "mcp", "mcp-server", "memory", "notes", "obsidian", "second-brain"
+  ],
+  "homepage": "https://invincible2511.github.io/titrate-second-brain/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/invincible2511/titrate-second-brain.git",
+    "directory": "npm"
+  },
+  "bugs": "https://github.com/invincible2511/titrate-second-brain/issues",
+  "license": "MIT"
+}

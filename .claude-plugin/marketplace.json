@@ -1,0 +1,12 @@
+{
+  "name": "titrate-second-brain",
+  "owner": {"name": "invincible2511"},
+  "description": "Titrate Second Brain: notes on your own computer that Claude can find again.",
+  "plugins": [
+    {
+      "name": "second-brain",
+      "source": "./plugins/second-brain",
+      "description": "Points Claude to a note of yours when one fits the request, and lets it search, read and save notes."
+    }
+  ]
+}
