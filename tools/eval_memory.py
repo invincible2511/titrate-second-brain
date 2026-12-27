@@ -11,7 +11,7 @@ Recall goes through the Claude Code hook as it runs, each prompt in a fresh sess
   precision  share of pointers shown that were expected (over all 150 prompts)
   recall     share of expected notes that got a pointer
   fire rate  share of the prompts that should match nothing that got any pointer anyway
-The hook's 150 ms budget is lifted (to BUDGET_SECONDS) so a slow or busy machine cannot drop pointers and change the
+The hook's time limit is lifted (to BUDGET_SECONDS) so a slow or busy machine cannot drop pointers and change the
 figures; the report shows how long each hook call took, against the real budget.
 
 Search calls memory_search as an AI tool does (the MCP server's method, default limit). project_dir is left out: every
@@ -200,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--set", type=Path, default=SET, help="folder with notes/ and queries.yml")
     parser.add_argument("--budget", type=float, default=BUDGET_SECONDS,
-                        help="hook recall budget in seconds (the hook itself uses 0.15)")
+                        help="hook recall budget in seconds (the hook itself uses 0.5)")
     parser.add_argument("--json", action="store_true", help="print the full result as JSON")
     parser.add_argument("--worst", type=int, default=10, help="how many wrong pointers and misses to list")
     args = parser.parse_args(argv)

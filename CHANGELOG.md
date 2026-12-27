@@ -14,4 +14,4 @@ The first release. The memory that was built and tested inside [Titrate](https:/
 - Quick capture, links between notes, a check for near copies, and forgetting a note with a way back. See [Save and find notes](https://invincible2511.github.io/titrate-second-brain/guides/save-and-find/).
 - Search in Markdown folders you already have, such as an Obsidian vault, and import from another computer. See [Notes you already have](https://invincible2511.github.io/titrate-second-brain/guides/existing-notes/).
 - Notes by project, and shared notes in a project's repository. See [Projects and teams](https://invincible2511.github.io/titrate-second-brain/guides/projects-and-teams/).
-- A review of notes nobody opens, and backups that are tested and can be restored. See [Review and back up](https://invincible2511.github.io/titrate-second-brain/guides/review-and-back-up/).
+- A review of notes nobody opens, and backups that are tested and can be restored, on this computer or another. See [Review and back up](https://invincible2511.github.io/titrate-second-brain/guides/review-and-back-up/).

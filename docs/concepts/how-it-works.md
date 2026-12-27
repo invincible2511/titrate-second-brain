@@ -13,14 +13,14 @@ description: "How a local second brain for AI tools works: Markdown notes, a SQL
 4. **A clear match gives a pointer.** Claude sees the note's title and date, never its text. At most three appear, each once per session.
 5. **Claude opens the note if it applies.** Other AI tools reach the same notes by searching.
 
-If no note clearly matches, nothing is added. If the search takes longer than 150 milliseconds, the pointers are left out so you never wait for them.
+If no note clearly matches, nothing is added. If the search takes longer than half a second, the pointers are left out so you never wait for them.
 
 ## What it costs
 
 | | Tokens |
 |---|---|
-| Memory tools, each session | about 670 |
-| Each pointer shown | about 43, plus 23 for a short notice |
+| Memory tools and when to use them, each session | about 670 |
+| Each pointer shown | about 33, plus 32 for a short notice |
 | A request with no match | 0 |
 
 ## What it can't do

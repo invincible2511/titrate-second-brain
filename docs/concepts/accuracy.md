@@ -46,7 +46,7 @@ python tools/eval_memory.py --json    # every figure and every miss
 python -m pytest -q tests/test_memory_eval.py   # the regression guard
 ```
 
-The test fails if any figure falls below the values above (rounded down) or the no-match rate rises above them. It takes a few seconds. The hook gives recall 150 ms; the eval lifts that to 5 seconds so a slow or busy machine cannot drop pointers and change the figures. On the machine that measured them every hook call finished within 150 ms (median about 25 ms, slowest about 100 ms), and the figures are the same with the real budget.
+The test fails if any figure falls below the values above (rounded down) or the no-match rate rises above them. It takes a few seconds. The hook gives recall half a second; the eval lifts that to 5 seconds so a slow or busy machine cannot drop pointers and change the figures. On the machine that measured them every hook call finished within 150 ms (median about 25 ms, slowest about 100 ms), and the figures are the same with the real budget.
 
 ## Limits
 

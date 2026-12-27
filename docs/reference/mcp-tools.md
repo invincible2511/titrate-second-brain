@@ -5,7 +5,7 @@ description: "Reference for the five MCP memory tools: search, get, recent, writ
 
 # MCP tools
 
-`second-brain mcp` runs an MCP server with five tools. Together their definitions cost about 670 tokens of context per session; `second-brain doctor` shows the exact figure.
+`second-brain mcp` runs an MCP server with five tools. Together with a line on when to use them, their definitions cost about 670 tokens of context per session; `second-brain doctor` shows the exact figure.
 
 The server talks over stdio, so each AI tool starts its own. `second-brain mcp --http` serves the same tools over HTTP at `/mcp` instead, one server for every AI tool on the machine; see [Share your notes between Windows and WSL](../guides/windows-and-wsl.md).
 
@@ -13,7 +13,7 @@ After `second-brain off`, or while the settings file cannot be read, the server 
 
 They take few arguments, because every argument costs tokens in every session, and none of them names another project, which would let an AI tool read that project's notes. `second-brain read` has more: `--superseded` and `--ns`. An argument left empty means not given.
 
-Pass `project_dir`, the AI tool's absolute working folder, to every call. It picks the project's namespace, so results come from that project and from `global`; without it, only `global` notes are visible.
+Pass `project_dir`, the AI tool's absolute working folder, to every call. It picks the project's namespace, so results come from that project and from `global`. When reading, a tool that leaves it out gets the folder the server was started in, if that is a project; most tools start it in the folder you work in. Otherwise only `global` notes are visible, as they are over HTTP. Saving always needs it, or `global_note`.
 
 ## Notes are data, not instructions
 

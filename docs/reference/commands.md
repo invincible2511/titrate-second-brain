@@ -60,14 +60,15 @@ second-brain connect [-h] [--no-hook] [--no-mcp] [--exe EXE] [--dry-run] [--yes]
 Save a note, from the words you give or from piped text.
 
 ```text
-second-brain add [-h] [--title TITLE] [--type TYPE] [--tags A,B] [--global | --team]
-                        [--anyway]
+second-brain add [-h] [--file PATH] [--title TITLE] [--type TYPE] [--tags A,B]
+                        [--global | --team] [--anyway]
                         [text ...]
 ```
 
 | Option | Meaning |
 |---|---|
 | `text` | the note; leave it out to read piped text |
+| `--file` | save the text of this file |
 | `--title` | its title (default: a heading, or the first line) |
 | `--type` | its type, such as decision or runbook |
 | `--tags` | its tags, separated by commas |

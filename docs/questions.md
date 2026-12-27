@@ -31,7 +31,7 @@ Yes. They are Markdown files, so any editor works. The index picks up your chang
 
 ## Will it fill up my AI tool's context?
 
-The memory tools take about 670 tokens per session. A pointer adds about 43, only when a note clearly fits. Notes are never loaded all at once.
+The memory tools take about 670 tokens per session. A pointer adds about 65, only when a note clearly fits. Notes are never loaded all at once.
 
 ## Can I bring my existing notes?
 

@@ -9,7 +9,7 @@ There are two ways to connect, and in Claude Code you can use both:
 
 | | What it does | Cost |
 |---|---|---|
-| **Pointers** in Claude Code | Point Claude to a note when one clearly fits your request | 0 tokens, about 43 for each pointer |
+| **Pointers** in Claude Code | Point Claude to a note when one clearly fits your request | 0 tokens until one fits, then about 65 |
 | **MCP tools** in any tool | Let the AI search, read and save notes | about 670 tokens a session |
 
 ## Automatic setup
