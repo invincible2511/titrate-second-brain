@@ -52,7 +52,7 @@ def add_tools(server, memory) -> None:
     async def memory_write(title: str, body: str, project_dir: str = "", global_note: bool = False, type: str = "",
                            supersedes: tuple[str, ...] = (), tags: tuple[str, ...] = (), description: str = "",
                            team: bool = False) -> dict:
-        """Save a new Markdown note when the user asks you to remember something or a decision is worth keeping. Pass project_dir, or global_note=true for every project. description: one line on what it is for. team=true: into the project's shared notes folder, for the user to commit. Never edits: to correct a note, write a new one with the old id in supersedes."""
+        """Save a Markdown note when the user asks to remember something or a decision is worth keeping. Pass project_dir, or global_note=true for every project. description: one line on its purpose. [[title]] in body links a note. team=true: the project's shared notes, for the user to commit. Never edits: to correct a note, write one with its id in supersedes."""
         return await run(memory.write, title, body, project_dir=project_dir or None, global_note=global_note,
                          type=type or None, supersedes=list(supersedes), tags=list(tags),
                          description=description or None, team=team)

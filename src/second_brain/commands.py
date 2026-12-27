@@ -1,4 +1,5 @@
-"""What the commands about your notes do: turn on or off, check, rebuild, back up, drill, read, review and import.
+"""What the commands about your notes do: add, forget, turn on or off, check, rebuild, back up, drill, read, review and
+import.
 
 Kept apart from cli.py, so the recall hook, which starts there on every request, never loads the store or SQLite.
 """
@@ -10,9 +11,10 @@ import contextlib
 import json
 import os
 import sys
+from pathlib import Path
 
 from . import namespaces as nsmod
-from . import product
+from . import notes, product
 from .config import SettingsError, load_settings, set_flag, settings_path
 from .files import display_path, write_atomic
 from .settings import Config, MemoryOff, load
@@ -21,6 +23,7 @@ from .store import DiskFullError, LockedError, Store, drill, exposed, file_lock
 READ_TEXT_LIMIT = 1_000_000
 LIST_LIMIT = 200
 SEARCH_LIMIT = 50
+TITLE_LIMIT = 80   # characters of the first line that `add` takes as the title
 
 
 def _fail(message: str, code: int = 1) -> int:
@@ -64,14 +67,115 @@ def run(args: argparse.Namespace) -> int:
             return import_(cfg, args.path)
         if action == "review":
             return review(cfg, args)
+        if action == "add":
+            return add(cfg, args)
+        if action == "forget":
+            return forget(cfg, args)
         if action == "drill":  # never opens the live index
             out = drill(cfg)
         else:
             out = _with_store(cfg, action)
-    except (LockedError, DiskFullError, RuntimeError, ValueError, OSError) as exc:
+    except (LockedError, DiskFullError, RuntimeError, LookupError, ValueError, OSError) as exc:
         return _fail(str(exc))
     print(json.dumps(out, indent=2))
     return 0 if out.get("ok", True) else 1
+
+
+def _line(text: str) -> str:
+    """Text from a note as one harmless line in a terminal."""
+    return " ".join("".join(c if c.isprintable() else " " for c in text).split())
+
+
+def _title(text: str) -> str:
+    first = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    return first if len(first) <= TITLE_LIMIT else first[:TITLE_LIMIT].rsplit(" ", 1)[0].rstrip(" ,;:.") + " ..."
+
+
+def _in_project(cfg: Config) -> bool:
+    """Whether this folder has notes of its own: a repository, or a project named in the settings. Any other folder,
+    such as Downloads, would hide the note from every other place."""
+    here = nsmod.project_dir(os.getcwd())
+    return nsmod.resolve(cfg, here) != f"path:{here}" or (here / ".git").exists()
+
+
+def add(cfg: Config, a: argparse.Namespace) -> int:
+    from .api import ServerMemory
+
+    text = " ".join(a.text)
+    if not text:
+        if sys.stdin.isatty():
+            return _fail(f'say what to save: {product.COMMAND} add "Pin Kafka clients to 3.7"', 2)
+        text = sys.stdin.read(READ_TEXT_LIMIT + 1)
+        if len(text) > READ_TEXT_LIMIT:
+            return _fail("that is over one million characters, too long for one note")
+    text = text.removeprefix("\ufeff")
+    n = notes.parse(text, "")   # piped Markdown may bring its own front matter
+    body = n.body.strip()
+    if not body:
+        return _fail("nothing to save: the text is empty", 2)
+    if not a.team and not a.globally and not _in_project(cfg):
+        a.globally = True
+    mem = ServerMemory(cfg)
+    try:
+        out = mem.write(a.title or n.title or _title(body), body, None if a.globally else os.getcwd(),
+                        global_note=a.globally, team=a.team, type=a.type or n.meta.get("type"), owner=n.meta.get("owner"),
+                        supersedes=n.supersedes, tags=notes.split_list(a.tags or n.meta.get("tags", "")),
+                        description=n.meta.get("description"), copy_ok=a.anyway)
+    finally:
+        mem.close()
+    if not out.get("saved", True):
+        old = out["existing"]
+        print(f"Not saved, this note already says the same: {_line(old['title'])}\n  {_line(old['id'])}\n"
+              "To save it as well, add --anyway.")
+        return 1
+    where = "your notes for every project" if a.globally else "the project's shared notes, for you to commit" if a.team \
+        else "your notes for this project"
+    print(f"Saved in {where}: {display_path(out['path'])}")
+    if not a.team:
+        print(f"To take it back: {product.COMMAND} forget {Path(out['path']).stem}")
+    _warn(out["warnings"])
+    return 0
+
+
+def _warn(warnings: list[str]) -> None:
+    for w in warnings:
+        print(f"{product.NAME}: {w}", file=sys.stderr)
+
+
+def forget(cfg: Config, a: argparse.Namespace) -> int:
+    from . import trash
+    from .api import ServerMemory
+
+    name = " ".join(a.note)
+    if a.list:
+        gone = trash.entries(cfg)
+        for e in gone:
+            print(f"{e['forgotten'][:10]}  {_line(e['title'])}  ({_line(Path(e['path']).stem)})")
+        print(f"To put one back: {product.COMMAND} forget --undo <name>" if gone else "No note has been forgotten.")
+        return 0
+    if not name and not a.undo:
+        return _fail(f"say which note, by its title, file name or id: {product.COMMAND} forget <note>", 2)
+    mem = ServerMemory(cfg)
+    try:
+        out = mem.put_back(name or None) if a.undo else mem.forget(name)
+    finally:
+        mem.close()
+    if "several" in out:
+        print(f"{len(out['several'])} notes are called that. Name one by its id:", file=sys.stderr)
+        for n in out["several"]:
+            print(f"  {_line(n['id'])}", file=sys.stderr)
+        return 1
+    if a.undo:
+        print(f"Put back: {_line(out['title'])}\n  {display_path(out['path'])}")
+    else:
+        print(f"Forgotten: {_line(out['title'])}\n  It is now at {display_path(out['trash'])}\n"
+              f"To put it back: {product.COMMAND} forget --undo")
+        if out["replaced"]:
+            print("It had replaced an older note, which search can show again.")
+        if cfg.backup_dir:
+            print(f"A copy may stay in your backups: {display_path(cfg.backup_dir)}")
+    _warn(out["warnings"])
+    return 0
 
 
 def _with_store(cfg: Config, action: str) -> dict:

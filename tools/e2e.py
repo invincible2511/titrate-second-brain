@@ -135,6 +135,16 @@ data = base / "second-brain"
 notes = list((data / "memory" / "notes").rglob("*.md"))
 check(len(notes) == 1 and "Billing breaks" in notes[0].read_text(encoding="utf-8"), "the note is a Markdown file")
 
+code, out = run("add", "--global", "Pin Kafka clients to 3.7. Billing breaks on newer Kafka clients.")
+check(code == 1 and "already says the same" in out, "a near copy is not saved")
+code, out = run("add", "--title", "Quokka release", stdin="Freeze first, see [[Pin Kafka clients to 3.7]].\n")
+check(code == 0 and "Quokka release" in session(["memory_search", {"query": "quokka"}])[1], "a piped note is saved and found")
+code, out = run("forget", "quokka release")
+check(code == 0 and "Quokka release" not in session(["memory_search", {"query": "quokka"}])[1], "a forgotten note is not found")
+code, out = run("forget", "--undo")
+kafka = json.loads(found)["results"][0]["id"]
+check(code == 0 and "Quokka release" in session(["memory_get", {"id": kafka}])[1], "put back, it is listed where it links to")
+
 if titrate_version:
     titrate = environment("titrate", f"titrate-ai[mcp]=={titrate_version}") / f"titrate{suffix}"
     (base / "titrate").mkdir(parents=True)

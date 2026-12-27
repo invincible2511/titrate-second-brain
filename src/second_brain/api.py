@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from . import namespaces as nsmod
-from . import notes, product, team, usage
+from . import notes, product, team, trash, usage
 from .project import ProjectError
 from .settings import GLOBAL, Config, is_namespace_folder, shown, source_key, unsafe_name
 from .store import SCHEMA_VERSION, TRANSIENT_ERRORS, LockedError, Store, exposed, file_lock, fs_now, iter_markdown
@@ -58,9 +58,13 @@ class Memory:
 
     def write(self, title: str, body: str, project_dir: str | None = None, global_note: bool = False,
               type: str | None = None, owner: str | None = None, supersedes: list[str] | None = None,
-              tags: list[str] | None = None, description: str | None = None, team: bool = False) -> dict:
+              tags: list[str] | None = None, description: str | None = None, team: bool = False,
+              copy_ok: bool = False) -> dict:
         """Save a new note in the current project, in global with global_note, or with team in the team notes
-        folder the project file names, for the user to review and commit. Never edits or deletes."""
+        folder the project file names, for the user to review and commit. Never edits or deletes.
+
+        A near copy of a note already there is not saved, and the answer names that note; copy_ok saves it anyway, and
+        so does supersedes, which says the caller knows the older note."""
         if team and (global_note or not project_dir):
             raise ValueError("a team note needs project_dir and cannot also be a global note")
         if not global_note and not project_dir:
@@ -73,7 +77,31 @@ class Memory:
             ns = GLOBAL if global_note else nsmod.resolve(self.cfg, project_dir)
         meta = {"description": (description or "").strip(), "type": type or "", "owner": owner or "",
                 "supersedes": list(supersedes or []), "tags": list(tags or [])}
+        if not copy_ok and not supersedes:
+            # a global note does not see the projects, and the team does not see your own notes
+            existing = self.store.near_copy([ns] if shared else list(dict.fromkeys([ns, GLOBAL])), title, body)
+            if existing:
+                return {"saved": False, "existing": existing,
+                        "reason": "This note already says the same. To replace it, write again with its id in supersedes."}
         return {"namespace": ns, **self.store.write(ns, title, body, meta, shared=shared)}
+
+    def forget(self, name: str) -> dict:
+        """Move the one note with this id, title or file name to the trash. For the command line, never for an AI tool."""
+        found = self.store.find(name)
+        if not found:
+            raise LookupError(f"no note is called {name!r}")
+        if len(found) > 1:
+            return {"several": found}
+        out = trash.move(self.cfg, found[0])
+        return {**out, "replaced": bool(found[0]["supersedes"]), **self._reindexed()}
+
+    def put_back(self, name: str | None = None) -> dict:
+        """Undo forget, for the latest forgotten note or the one with this name."""
+        return {**trash.put_back(self.cfg, name), **self._reindexed()}
+
+    def _reindexed(self) -> dict:
+        problem = self.store._safe_refresh(force=True).get("error")
+        return {"warnings": [f"index update failed ({problem}), retried on the next read"] if problem else []}
 
     def status(self, project_dir: str | None = None) -> dict:
         """Note counts for the visible namespaces, free disk space, backup health and this directory's namespace."""
@@ -298,17 +326,25 @@ class ServerMemory:
 
     def write(self, title: str, body: str, project_dir: str | None = None, *args, **kw) -> dict:
         self._see(project_dir)
-        args = (title, body, project_dir, *args)
+        return self._change("write", "The note was not saved", title, body, project_dir, *args, **kw)
+
+    def forget(self, name: str) -> dict:
+        return self._change("forget", "Nothing was forgotten", name)
+
+    def put_back(self, name: str | None = None) -> dict:
+        return self._change("put_back", "Nothing was put back", name)
+
+    def _change(self, what: str, busy: str, *args, **kw) -> dict:
         if self._held is not None:
-            return self._held.write(*args, **kw)
+            return getattr(self._held, what)(*args, **kw)
         with self._writer(WRITE_WAIT) as mem:
             if mem is None:
                 raise LockedError(
                     f"memory is busy: {self._lock_file()} has been held for over {WRITE_WAIT:g} seconds, probably by "
                     f"a `{product.SERVE} --http` server using the same notes, by a `{product.COMMAND}` "
-                    "command such as rebuild or backup, or by a server indexing many new notes. The note was "
-                    "not saved; search and read still work.")
-            out = mem.write(*args, **kw)
+                    f"command such as rebuild or backup, or by a server indexing many new notes. {busy}; "
+                    "search and read still work.")
+            out = getattr(mem, what)(*args, **kw)
             self._refreshed = time.monotonic()
             return out
 

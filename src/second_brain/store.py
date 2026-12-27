@@ -23,7 +23,8 @@ import time
 from pathlib import Path
 
 from . import namespaces as nsmod
-from . import notes, team, usage
+from . import notes, relations, team, usage
+from .config import settings_path
 from .locks import _lock, _unlock, file_lock  # noqa: F401  (file_lock is imported from here too)
 from .project import _is_link, file_in
 from .query import fts_query, hidden_rule, in_list
@@ -48,6 +49,9 @@ TRANSIENT_ERRORS = {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_F
 
 
 TEAM_TMP_NAME = re.compile(re.escape(notes.TMP_PREFIX) + r"[a-z0-9_]{8}\.tmp")   # tempfile.mkstemp's names
+
+
+WINDOWS_FOLDER = 170   # characters; a folder longer than this may leave no room for a note's name below the 260 allowed
 
 
 class DiskFullError(RuntimeError):
@@ -650,11 +654,11 @@ class Store:
         self._safe_refresh()
         with self._mu:
             row = self.db.execute(
-                "SELECT ns, path, title, type, owner, date, supersedes, mtime_ns FROM notes WHERE id=? AND ns IN"
+                "SELECT ns, path, title, type, owner, date, supersedes, mtime_ns, stem FROM notes WHERE id=? AND ns IN"
                 f" ({in_list(namespaces)})", (nid, *namespaces)).fetchone()
         if not row:
             raise LookupError("note not found (unknown id, or not visible from this project)")
-        ns, path, title, typ, owner, date, sup, mtime_ns = row
+        ns, path, title, typ, owner, date, sup, mtime_ns, stem = row
         if team.is_team(ns):
             root = team.root_of(self.cfg.data_dir, ns, Path(path))
             try:
@@ -673,6 +677,10 @@ class Store:
                 text = f.read(max_chars + 1)
         out = {"id": nid, "namespace": ns, "title": title, "type": typ, "owner": owner, "date": date,
                "supersedes": [s for s in sup.split("\n") if s], "text": text}
+        with self._mu:
+            related = {"links": relations.links(self.db, nid, ns, notes.parse(text, "").body, namespaces),
+                       "linked_from": relations.linked_from(self.db, nid, title, stem, namespaces)}
+        out.update({k: v for k, v in related.items() if v})
         if with_modified:
             out["modified"] = _iso_ns(mtime_ns)
         return out
@@ -775,8 +783,14 @@ class Store:
         meta = {k: v for k, v in meta.items() if v}
         meta.setdefault("date", dt.date.today().isoformat())
         # a team folder may not exist yet: the first note creates it, inside the project
-        path = notes.create_new(wd, title, notes.render(title, body, meta),
-                                root=None if shared else self.cfg.configured_write_dir(ns), check=refuse)
+        try:
+            path = notes.create_new(wd, title, notes.render(title, body, meta),
+                                    root=None if shared else self.cfg.configured_write_dir(ns), check=refuse)
+        except OSError as e:
+            if os.name == "nt" and ns.startswith("path:") and len(str(wd)) > WINDOWS_FOLDER:
+                raise ValueError(f"not saved: Windows allows no path this long: {shown(wd)}. Give the project a short name in "
+                                 f"{settings_path()}: [memory.projects.myproject] with match = ['{ns}']") from e
+            raise
         _, warnings = self.disk_check([wd])
         nid = (team.id_prefix(shared) if shared else id_prefix(ns, wd)) + path.name
         backup = None
@@ -799,6 +813,20 @@ class Store:
             self.refresh_error = e
             warnings.append(f"note saved; index update failed ({type(e).__name__}: {e}), retried on the next read")
         return {"id": nid, "path": str(path), "backup": backup, "warnings": warnings}
+
+    def find(self, name: str) -> list[dict]:
+        """Every note called name, by id, file name or title, in any project."""
+        self._safe_refresh()
+        with self._mu:
+            return relations.find(self.db, name, [r[0] for r in self.db.execute("SELECT DISTINCT ns FROM notes")])
+
+    def near_copy(self, namespaces: list[str], title: str, body: str) -> dict | None:
+        self._safe_refresh()
+        try:
+            with self._mu:
+                return relations.near_copy(self.db, namespaces, title, body)
+        except sqlite3.Error:   # a bad index must never stop a note from being saved
+            return None
 
     # --- backup, restore drill ----------------------------------------------------------------
     def backup(self, started: float | None = None) -> dict:
