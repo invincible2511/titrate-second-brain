@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from second_brain import cli, commands, notes, relations, trash
+from second_brain import cli, commands, connect, notes, relations, trash
 from second_brain import namespaces as nsmod
 from second_brain.api import Memory, ServerMemory
 from second_brain.files import TITLE_SHOWN
@@ -302,6 +302,13 @@ def test_forget_moves_the_note_and_undo_puts_it_back_unchanged(make_cfg, tmp_pat
     assert path.read_bytes() == before and path.stat().st_mtime_ns == stamp
     assert list((cfg.data_dir / trash.FOLDER).iterdir()) == []
     assert cli.main(["forget", "--undo"]) == 1 and "no note has been forgotten" in capsys.readouterr().err
+
+
+def test_uninstall_counts_forgotten_notes_too(memory):
+    memory.write("One", "Body of one.", global_note=True)
+    memory.write("Two", "Another thing.", global_note=True)
+    memory.forget("One")
+    assert [count for _, count, _ in connect.memory_folders()] == [2]
 
 
 def test_undo_takes_the_latest_or_the_one_named(memory):
