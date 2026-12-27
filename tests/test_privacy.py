@@ -1,8 +1,8 @@
 """No tracked file may carry hidden characters, a real home folder path or a private blocked term.
 
-The same rules as Titrate and its skill library. Blocked terms come from the BLOCKED_TERMS environment variable (a CI
-secret) or a gitignored .blocked-terms file, one per line or comma. A failure names the place, never the term, so public
-CI logs cannot reveal the list.
+The same rules as Titrate and its skill library. Blocked terms are checked only where a gitignored .blocked-terms file
+(one per line or comma) or a BLOCKED_TERMS environment variable exists; the list is never stored on GitHub. A failure
+names the place, never the term.
 """
 
 import os
