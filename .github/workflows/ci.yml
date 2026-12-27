@@ -98,7 +98,7 @@ jobs:
           uv venv --python 3.12 "$RUNNER_TEMP/clean"
           if [ "$RUNNER_OS" = "Windows" ]; then bin="$RUNNER_TEMP/clean/Scripts"; else bin="$RUNNER_TEMP/clean/bin"; fi
           # Point uv at the environment, not at an interpreter file: on Windows that file is python.exe.
-          VIRTUAL_ENV="$RUNNER_TEMP/clean" uv pip install "$(ls "$PWD"/dist/*.whl)[mcp]"
+          VIRTUAL_ENV="$RUNNER_TEMP/clean" uv pip install "$(ls ./dist/*.whl)[mcp]"   # relative: Git Bash would not convert a full path here
           cd "$RUNNER_TEMP"
           "$bin/second-brain" --version | grep -E "^second-brain [0-9]"
           "$bin/titrate-second-brain" --version | grep -E "^second-brain [0-9]"
