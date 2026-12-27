@@ -179,7 +179,8 @@ def test_doctor_shows_notes_folder_and_index_health(make_cfg):
     cfg = make_cfg()
     assert "no notes yet" in doctor.render_memory(doctor.memory_report())
     assert not cfg.data_dir.exists()  # doctor only reads
-    (cfg.data_dir / "notes").mkdir(parents=True)
+    cfg.data_dir.mkdir(mode=0o700)   # private, as the store makes it; else doctor warns about that too
+    (cfg.data_dir / "notes").mkdir()
     assert "index not built yet" in doctor.render_memory(doctor.memory_report())
     s = Store(cfg)
     s.write(GLOBAL, "One", "wombat", {})
