@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" width="88" height="88" alt="">
+
 # Titrate Second Brain
 
 **A local second brain for Claude Code, Codex and other AI agents.** Your notes stay on your computer as plain Markdown files, and your AI tools can search, read and add to them through MCP. No cloud, no account, no telemetry.
