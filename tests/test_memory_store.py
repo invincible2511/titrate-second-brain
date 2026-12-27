@@ -1227,6 +1227,7 @@ def test_unlistable_notes_folder_keeps_project_notes(tmp_path, make_cfg, store_f
     mem = Memory(cfg)
     s = mem.store
     w = call(mem, "write", title="App note", body="cockatoo", project_dir=str(a))
+    os.utime(w["path"], (1, 1))  # older than the backup, even when the clock steps back in between
     notes_dir = cfg.data_dir / "notes"
     notes_dir.chmod(0o311)  # entries reachable, listing denied
     try:
