@@ -1,0 +1,40 @@
+# Titrate Second Brain
+
+**A local second brain for Claude Code, Codex and other AI agents.** Your notes stay on your computer as plain Markdown files, and your AI tools can search, read and add to them through MCP. No cloud, no account, no telemetry.
+
+> **Status: planned, not ready to install.** This repository has no code yet. The memory features below already work today inside [Titrate](https://github.com/invincible2511/titrate), and will move here so that you can use them on their own.
+
+## What works today, in Titrate
+
+- **Memory across sessions**: save a decision, a root cause or a preference once, and find it again in a later session or another AI tool.
+- **Markdown files you own**: read, edit or back them up with any editor. The search index can always be rebuilt from them.
+- **Fast local search** with SQLite full-text search. No model and no network call.
+- **An MCP memory server** for any MCP client.
+- **Notes sorted by project**, plus global ones, and optional shared notes for a team.
+
+To use it now:
+
+```bash
+pip install titrate-ai
+titrate memory on
+titrate install
+```
+
+See [Use memory](https://invincible2511.github.io/titrate/how-to/use-memory/) for the full guide.
+
+## Planned here
+
+- A package of its own, for people who want only the second brain
+- Quick capture from the command line
+- A check for duplicates when a note is saved
+- Links between notes
+
+Notes saved with Titrate today will keep working.
+
+## Follow along
+
+Watch this repository's releases to hear when the first version is out. Ideas are welcome in [issues](https://github.com/invincible2511/titrate-second-brain/issues).
+
+## Licence
+
+[MIT](LICENSE)
