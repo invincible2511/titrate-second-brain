@@ -409,9 +409,13 @@ class ServerMemory:
                 self._held = None
 
 
+MANIFEST = "MANIFEST.json"   # beside the notes of a backup: which folder each copy came from
+
+
 def is_store(folder: Path) -> bool:
-    """A memory data folder: notes/ beside index.db, or notes/global."""
-    return (folder / "notes").is_dir() and ((folder / "index.db").is_file() or (folder / "notes" / GLOBAL).is_dir())
+    """A memory data folder, notes/ beside index.db or notes/global, or a backup of one, with its MANIFEST.json."""
+    n = folder / "notes"
+    return n.is_dir() and ((folder / "index.db").is_file() or (n / GLOBAL).is_dir() or (n / MANIFEST).is_file())
 
 
 _REMOTE = re.compile(r"[\w.-]*\w[\w.-]*(/[\w.-]*\w[\w.-]*)+")  # host/owner/repo, as namespaces.project_key
@@ -436,8 +440,27 @@ def _move_ids(data: bytes, folder_keys: dict[str, str], known: set[tuple[str, st
     return data if head == m.group(0) else (head + text[m.end():]).encode("utf-8", "surrogateescape")
 
 
+def _backed_up(src: Path, folder: Path) -> tuple[list[Path], list[str]] | None:
+    """In a backup, a namespace holds one folder per source: (those of the memory's own notes, what to say about the
+    rest). None for a folder that is not a backup."""
+    try:
+        manifest = json.loads((src / "notes" / MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    own, others = [], []
+    for d in sorted(folder.iterdir()):
+        entry = manifest.get(f"{folder.name}/{d.name}") if isinstance(manifest, dict) else None
+        came_from = str(entry.get("source", "")) if isinstance(entry, dict) else ""
+        if re.split(r"[\\/]", came_from)[-2:] == ["notes", folder.name]:   # a backup may come from another system
+            own.append(d)
+        elif came_from and not Path(came_from).exists():
+            others.append(f"{shown(d)}: this is a copy of your own folder {shown(came_from)}; copy it back there yourself")
+    return own, others
+
+
 def import_notes(cfg: Config, source: str | Path) -> dict:
-    """Copy the notes of another memory data folder into this store, then index them. Never changes the source.
+    """Copy the notes of another memory data folder, or of a backup, into this store, then index them. Never changes
+    the source.
 
     A note already here with the same name and content counts as unchanged, so running it again adds nothing; one
     with the same name and different content is left as it is and listed under conflicts.
@@ -446,7 +469,7 @@ def import_notes(cfg: Config, source: str | Path) -> dict:
     if src == cfg.data_dir.resolve():
         raise ValueError(f"{shown(src)} is already this memory store")
     if not is_store(src):
-        raise ValueError(f"{shown(src)} is not a memory folder (one with notes/ beside index.db)")
+        raise ValueError(f"{shown(src)} is not a memory folder (one with notes/ beside index.db) or a backup of one")
     target = cfg.data_dir / "notes"
     folders, skipped = [], []
     for d in sorted((src / "notes").iterdir()):
@@ -460,7 +483,11 @@ def import_notes(cfg: Config, source: str | Path) -> dict:
         else:
             skipped.append(f"{shown(d)}: not a namespace folder")
     errors: list[OSError] = []
-    found = {d.name: list(iter_markdown(d, errors)) for d in folders}
+    found: dict[str, list[tuple[str, Path]]] = {}
+    for d in folders:
+        own, others = _backed_up(src, d) or ([d], [])
+        found[d.name] = [f for base in own for f in iter_markdown(base, errors)]
+        skipped += others
     skipped += [f"{shown(e.filename or '?')}: {e.strerror or e}" for e in errors]
     known = {(name, rel) for name, files in found.items() for rel, _ in files}
     keys = {name: source_key(target / name) for name in found}

@@ -241,8 +241,8 @@ def build_parser() -> argparse.ArgumentParser:
     review.add_argument("--json", action="store_true", help="the report as JSON, for AI tools and scripts")
     review.add_argument("--days", type=_days, metavar="N", help="list notes not opened for N days (default: fade_days,"
                         " or 180 when fading is off)")
-    imp = sub.add_parser("import", help="copy the notes of another memory folder into yours")
-    imp.add_argument("path", help="the other memory folder, the one holding notes/ and index.db")
+    imp = sub.add_parser("import", help="copy the notes of another memory folder, or of a backup, into yours")
+    imp.add_argument("path", help="the other memory folder, the one holding notes/ and index.db, or a backup_dir")
     read = sub.add_parser("read", help="read-only JSON view of the notes (works beside a running server)")
     read.json_errors = True
     ops = read.add_subparsers(dest="op", required=True, parser_class=_Parser, help="meta, list, search or get")

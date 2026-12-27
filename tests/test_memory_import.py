@@ -170,3 +170,51 @@ def test_import_counts_a_copy_whose_temp_file_cannot_be_removed(other, make_cfg,
     monkeypatch.setattr(Path, "unlink", unlink)
     out = import_notes(make_cfg(), other)
     assert (out["copied"], out["skipped"]) == (3, [])
+
+
+# Restoring a backup
+
+@pytest.fixture
+def backed_up(make_cfg, tmp_path):
+    """This memory, with a vault of the user's own beside it, just backed up."""
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (vault / "Quokka.md").write_text("quokka from the vault\n", encoding="utf-8")
+    cfg = make_cfg(f"\n[memory.projects.global]\nsources = ['{vault}']\n")
+    mem = Memory(cfg)
+    try:
+        old = mem.write("Port is 8080", "quokka port 8080", global_note=True)
+        mem.write("Port is 9090", "quokka port 9090", global_note=True, supersedes=[old["id"]])
+        mem.store.backup()
+    finally:
+        mem.close()
+    return cfg
+
+
+def titles(cfg):
+    mem = Memory(cfg)
+    try:
+        return sorted(r["title"] for r in mem.search("quokka")["results"])
+    finally:
+        mem.close()
+
+
+def test_a_backup_puts_lost_notes_back_where_they_were(backed_up):
+    before = tree(backed_up.data_dir / "notes")
+    [lost] = (backed_up.data_dir / "notes").rglob("*9090.md")
+    lost.unlink()
+    assert titles(backed_up) == ["Port is 8080", "Quokka"]
+    out = import_notes(backed_up, backed_up.backup_dir)
+    assert (out["copied"], out["unchanged"], out["conflicts"], out["skipped"]) == (1, 1, [], [])
+    assert tree(backed_up.data_dir / "notes") == before and titles(backed_up) == ["Port is 9090", "Quokka"]
+
+
+def test_a_backup_restores_on_a_new_computer(backed_up, tmp_path):
+    # the replaced note stays hidden there, and the user is told about the folder that was theirs
+    (tmp_path / "vault" / "Quokka.md").unlink()
+    (tmp_path / "vault").rmdir()
+    new = cfgmod.Config(data_dir=tmp_path / "new", min_free_gb=0, warn_free_gb=0, refresh_seconds=0)
+    out = import_notes(new, backed_up.backup_dir)
+    assert out["copied"] == 2 and titles(new) == ["Port is 9090"]
+    [told] = out["skipped"]
+    assert "your own folder" in told and "vault" in told
