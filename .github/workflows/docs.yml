@@ -15,6 +15,10 @@ on:
       - "docs/**"
       - "web/**"
       - ".github/workflows/docs.yml"
+  # A release changes the version, the files and the changelog on the site.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:

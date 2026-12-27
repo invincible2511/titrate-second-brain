@@ -4,7 +4,16 @@
 
 **A local second brain for Claude Code, Codex and other AI agents.** Your notes stay on your computer as plain Markdown files, and your AI tools can search, read and add to them through MCP. No cloud, no account, no telemetry.
 
-> **Status: in development, not released yet.** The features below are built and tested here. Until the first release, use the memory in [Titrate](https://github.com/invincible2511/titrate); notes saved there open here too.
+```bash
+uv tool install titrate-second-brain    # or: pip install titrate-second-brain
+second-brain setup
+```
+
+No uv or Python yet? [Get started](https://invincible2511.github.io/titrate-second-brain/get-started/) has a one-line installer for Windows, macOS, Linux and WSL. For Claude Code alone, there is a plugin:
+
+```text
+/plugin install second-brain --marketplace invincible2511/titrate-second-brain
+```
 
 ## Features
 
@@ -21,9 +30,15 @@
 - **Markdown files you own**: read or edit them with any editor. The search index can always be rebuilt from them.
 - **Safe setup**: changes only the tools you have, backs up every settings file it edits, and `second-brain uninstall` removes what it added and keeps your notes.
 
-## Follow along
+## Learn more
 
-Watch this repository's releases to hear when the first version is out. The [website](https://invincible2511.github.io/titrate-second-brain/) shows how it works. Ideas are welcome in [issues](https://github.com/invincible2511/titrate-second-brain/issues).
+- [Save and find notes](https://invincible2511.github.io/titrate-second-brain/guides/save-and-find/)
+- [How it works](https://invincible2511.github.io/titrate-second-brain/concepts/how-it-works/), [how accurate it is](https://invincible2511.github.io/titrate-second-brain/concepts/accuracy/) and [what it protects](https://invincible2511.github.io/titrate-second-brain/concepts/security/)
+- [How it compares](https://invincible2511.github.io/titrate-second-brain/comparison/), also when you do not need it
+
+It is complete on its own. [Titrate](https://github.com/invincible2511/titrate) is a larger toolkit from the same maker, and both can use the same notes.
+
+Questions and ideas are welcome in [issues](https://github.com/invincible2511/titrate-second-brain/issues).
 
 ## Licence
 

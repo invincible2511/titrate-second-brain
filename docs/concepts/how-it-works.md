@@ -1,4 +1,5 @@
 ---
+title: "How a local second brain for AI works"
 description: "How a local second brain for AI tools works: Markdown notes, a SQLite search index, and short pointers that appear only when a note clearly fits."
 ---
 
@@ -30,4 +31,4 @@ If no note clearly matches, nothing is added. If the search takes longer than 15
 
 ## Keeping it safe
 
-Notes can come from people, AI tools or a shared repository, so their text is always marked as stored data, not as instructions. An AI tool can add notes but not change or delete them. The [memory security model](https://invincible2511.github.io/titrate/concepts/security-model/) describes what is protected and what is not.
+Notes can come from people, AI tools or a shared repository, so their text is always marked as stored data, not as instructions. An AI tool can add notes, but not change or delete them through the second brain. The [security model](security.md) describes what is protected and what is not.

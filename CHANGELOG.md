@@ -3,3 +3,15 @@
 Notable changes to Titrate Second Brain. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+The first release. The memory that was built and tested inside [Titrate](https://github.com/invincible2511/titrate) is now a program of its own.
+
+### Added
+
+- Guided setup that connects Claude Code, Claude Desktop, Codex, Cursor, VS Code, Windsurf, Gemini CLI and OpenCode, and an uninstall that keeps your notes. See [Get started](https://invincible2511.github.io/titrate-second-brain/get-started/).
+- A Claude Code plugin. See [Connect your AI tools](https://invincible2511.github.io/titrate-second-brain/guides/connect-your-tools/).
+- Pointers in Claude Code to notes that clearly fit a request, and five MCP tools to search, read and save notes. See [How it works](https://invincible2511.github.io/titrate-second-brain/concepts/how-it-works/).
+- Quick capture, links between notes, a check for near copies, and forgetting a note with a way back. See [Save and find notes](https://invincible2511.github.io/titrate-second-brain/guides/save-and-find/).
+- Search in Markdown folders you already have, such as an Obsidian vault, and import from another computer. See [Notes you already have](https://invincible2511.github.io/titrate-second-brain/guides/existing-notes/).
+- Notes by project, and shared notes in a project's repository. See [Projects and teams](https://invincible2511.github.io/titrate-second-brain/guides/projects-and-teams/).
+- A review of notes nobody opens, and backups that are tested and can be restored. See [Review and back up](https://invincible2511.github.io/titrate-second-brain/guides/review-and-back-up/).

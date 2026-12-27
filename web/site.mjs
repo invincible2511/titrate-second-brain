@@ -5,16 +5,51 @@ export default {
 	base: '/titrate-second-brain',
 	description: 'Local memory for Claude Code and other AI tools, kept as Markdown files you own. No account, no cloud, free.',
 	/** Where version numbers come from: 'release' asks GitHub, 'changelog' reads CHANGELOG.md, null shows none. */
-	version: null,
+	version: 'release',
 	edit: true,
+	/** Pages that moved; the old addresses were public. */
+	redirects: { '/use-it-today/': 'get-started/', '/how-it-works/': 'concepts/how-it-works/' },
 	nav: [
-		{ label: 'Use it today', to: 'use-it-today/' },
-		{ label: 'How it works', to: 'how-it-works/' },
+		{ label: 'Get started', to: 'get-started/' },
+		{ label: 'Guides', to: 'guides/save-and-find/' },
+		{ label: 'How it works', to: 'concepts/how-it-works/' },
 		{ label: 'Questions', to: 'questions/' },
+		{ label: 'Download', to: 'download/' },
 	],
 	sidebar: [
-		{ label: 'Use it today', slug: 'use-it-today' },
-		{ label: 'How it works', slug: 'how-it-works' },
+		{ label: 'Get started', slug: 'get-started' },
+		{ label: 'Download', slug: 'download' },
+		{ label: 'How it compares', slug: 'comparison' },
 		{ label: 'Questions', slug: 'questions' },
+		{
+			label: 'Guides',
+			items: [
+				{ label: 'Connect your AI tools', slug: 'guides/connect-your-tools' },
+				{ label: 'Save and find notes', slug: 'guides/save-and-find' },
+				{ label: 'Notes you already have', slug: 'guides/existing-notes' },
+				{ label: 'Projects and teams', slug: 'guides/projects-and-teams' },
+				{ label: 'Review and back up', slug: 'guides/review-and-back-up' },
+				{ label: 'Windows and WSL', slug: 'guides/windows-and-wsl' },
+				{ label: 'Troubleshooting', slug: 'guides/troubleshooting' },
+				{ label: 'Uninstall', slug: 'guides/uninstall' },
+			],
+		},
+		{
+			label: 'Reference',
+			items: [
+				{ label: 'Commands', slug: 'reference/commands' },
+				{ label: 'Settings and files', slug: 'reference/settings' },
+				{ label: 'MCP tools', slug: 'reference/mcp-tools' },
+			],
+		},
+		{
+			label: 'Concepts',
+			items: [
+				{ label: 'How it works', slug: 'concepts/how-it-works' },
+				{ label: 'How accuracy is measured', slug: 'concepts/accuracy' },
+				{ label: 'Security model', slug: 'concepts/security' },
+			],
+		},
+		{ label: 'Changelog', slug: 'project/changelog' },
 	],
 };

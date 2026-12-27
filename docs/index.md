@@ -33,7 +33,11 @@ A small search index sits beside the notes. If you lose it, it is rebuilt from t
 
 **Share with your team.** Point a project at a folder in its repository, and everyone who has memory on sees those notes there.
 
-**Keep it tidy.** A review lists notes nobody opens and likely duplicates. Nothing is ever deleted or changed for you.
+**Link notes.** Write `[[another note]]`, and your AI tool sees what a note links to and what links to it.
+
+**Use the notes you have.** Name an Obsidian vault or any Markdown folder, and it is searched where it is.
+
+**Keep it tidy.** A note that is already there is not saved twice, and a review lists notes nobody opens. Nothing is deleted or changed for you, and a note you forget can be put back.
 
 ## Measured, not promised
 
@@ -46,14 +50,13 @@ We test recall on 120 notes and 150 requests, written without seeing the code.
 | Does search put the right note in its top three? | 95% of the time |
 | Does a request that needs a note get a pointer by itself? | about half the time; for the rest, the AI can search |
 
-[See the method and every figure](https://invincible2511.github.io/titrate/concepts/accuracy/#memory-recall)
+[See the method and every figure](concepts/accuracy.md)
 
-## Start in three commands
+## Start in two commands
 
 ```bash
-uv tool install "titrate-ai[mcp]"    # or: pip install "titrate-ai[mcp]"
-titrate memory on
-titrate install
+uv tool install titrate-second-brain    # or: pip install titrate-second-brain
+second-brain setup
 ```
 
-[Use it today](use-it-today.md) explains each step.
+[Get started](get-started.md) explains each step, and has a one-line installer if you have neither uv nor Python.
