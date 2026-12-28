@@ -1,6 +1,6 @@
 {
   "name": "second-brain",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Points Claude to a note of yours when one fits the request, and lets it search, read and save notes. Your notes stay on your computer as Markdown files.",
   "author": {"name": "Ajinkya Ashokrao Pawar"},
   "homepage": "https://invincible2511.github.io/titrate-second-brain/",
