@@ -4,6 +4,8 @@ Notable changes to Titrate Second Brain. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-28
+
 ### Changed
 
 - Looking up notes for a request starts faster: the version number is read only when you ask for it.
