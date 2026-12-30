@@ -6,6 +6,8 @@ import json
 import os
 import re
 import socket
+import subprocess
+import sys
 import threading
 import time
 
@@ -212,6 +214,85 @@ def test_projects_have_names_people_know(ns, name):
     assert project_name(ns) == name
 
 
+LINUX = """  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
+   0: 0100007F:223F 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 1 1
+   1: {row} 00000000:00000000 00:00000000 00000000  {uid}        0 2 1
+"""
+
+
+@pytest.mark.parametrize("row, uid, wsl, allowed", [
+    ("0100007F:C350 0100007F:223F 01", 1000, False, True), ("0100007F:C350 0100007F:223F 01", 1001, False, False),
+    ("0100007F:C350 0100007F:223F 01", 0, False, True), ("0100007F:223F 0100007F:C350 01", 1000, False, False),
+    ("0100007F:C351 0100007F:223F 01", 1000, False, False), ("0100007F:C350 0100007F:223F 06", 0, False, False),
+    ("0000000000000000FFFF00000100007F:C350 0000000000000000FFFF00000100007F:223F 01", 1000, False, True),
+    ("0100007F:C351 0100007F:223F 01", 1001, True, True), ("0100007F:C350 0100007F:223F 01", 1001, True, False)])
+def test_on_linux_the_code_works_for_its_own_user_only(monkeypatch, tmp_path, row, uid, wsl, allowed):
+    if sys.byteorder != "little":
+        pytest.skip("the sample is from a little-endian machine")
+    listed = tmp_path / "tcp"
+    listed.write_text(LINUX.format(row=row, uid=uid), encoding="utf-8")
+    monkeypatch.setattr(server, "Path", lambda *parts: listed if parts == ("/proc/net", "tcp") else tmp_path / "none")
+    monkeypatch.setattr(server.os, "name", "posix")
+    monkeypatch.setattr(server.os, "getuid", lambda: 1000, raising=False)
+    monkeypatch.setattr(server.sys, "platform", "linux")
+    monkeypatch.setattr(server, "in_wsl", lambda: wsl)
+    result = server.same_user("127.0.0.1", 50000, 8767)
+    monkeypatch.undo()
+    assert result is allowed
+
+
+@pytest.mark.parametrize("line, allowed", [("n127.0.0.1:50000->127.0.0.1:8767", True), ("n127.0.0.1:8767->127.0.0.1:50000", False), ("", False)])
+def test_on_macos_the_code_works_for_its_own_user_only(monkeypatch, line, allowed):
+    monkeypatch.setattr(server.os, "name", "posix")
+    monkeypatch.setattr(server.os, "getuid", lambda: 501, raising=False)
+    monkeypatch.setattr(server.sys, "platform", "darwin")
+    monkeypatch.setattr(server.shutil, "which", lambda *_, **__: "/usr/sbin/lsof")
+    monkeypatch.setattr(server.subprocess, "run", lambda *_, **__: subprocess.CompletedProcess([], 0, f"p1\nf3\n{line}\n", ""))
+    result = server.same_user("127.0.0.1", 50000, 8767)
+    monkeypatch.undo()
+    assert result is allowed
+
+
+def test_another_users_try_does_not_use_up_the_code(live, monkeypatch):
+    code = live.new_code()
+    with monkeypatch.context() as m:
+        m.setattr(server, "same_user", lambda *_: False)
+        assert ask(live, "/api/enter", {"code": code}, X_Page_Token=None)[0] == 403
+    assert ask(live, "/api/enter", {"code": code}, X_Page_Token=None)[1] == {"token": live.token}
+
+
+def test_a_computer_that_slept_does_not_stop_the_window(api, monkeypatch):
+    now, stopped = [1000.0], []
+    s = server.Server(page(), api, 0)
+    try:
+        s.last = now[0]
+        monkeypatch.setattr(server.time, "monotonic", lambda: now[0])
+        naps = iter([8 * 3600])
+        monkeypatch.setattr(server.time, "sleep", lambda seconds: now.__setitem__(0, now[0] + next(naps, seconds)))
+        monkeypatch.setattr(s, "shutdown", lambda: stopped.append(now[0]))
+        s.stop_when_idle()
+        assert stopped[0] >= 1000 + 8 * 3600 + server.IDLE
+    finally:
+        s.server_close()
+
+
+def test_it_stops_when_nobody_asks_any_more(api):
+    s = server.Server(page(), api, 0)
+    thread = threading.Thread(target=s.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+    thread.start()
+    s.stop_when_idle(0.1)
+    thread.join(5)
+    assert not thread.is_alive()
+    s.server_close()
+
+
+def test_many_requests_at_once_are_all_answered(live):
+    results = []
+    threads = [threading.Thread(target=lambda: results.append(ask(live, "/logo.svg")[0])) for _ in range(40)]
+    [t.start() for t in threads], [t.join(20) for t in threads]
+    assert results == [200] * 40
+
+
 # the command
 
 def test_open_prints_an_address_that_works_and_a_second_one_joins_it(monkeypatch, capsys):
@@ -279,6 +360,18 @@ def test_the_page_opens_while_the_server_already_answers(live, api, monkeypatch)
     assert answered.wait(10)
     thread.join(10)
     assert not thread.is_alive()
+
+
+def test_an_app_window_when_there_is_a_browser_for_it(monkeypatch):
+    started, opened = [], []
+    monkeypatch.setattr(window.subprocess, "Popen", lambda command, **k: started.append(command))
+    monkeypatch.setattr(window.webbrowser, "open", lambda address: opened.append(address) or True)
+    monkeypatch.setattr(window, "in_wsl", lambda: False)
+    monkeypatch.setattr(window, "app_browser", lambda: "chrome")
+    assert window.show("http://x/") and started == [["chrome", "--app=http://x/"]]
+    assert window.show("http://y/", app=False) and opened == ["http://y/"]
+    monkeypatch.setattr(window, "app_browser", lambda: None)
+    assert window.show("http://z/") and opened[-1] == "http://z/"
 
 
 def test_without_a_desktop_no_browser_is_started(monkeypatch):
