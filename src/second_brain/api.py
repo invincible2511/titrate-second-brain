@@ -14,8 +14,8 @@ import threading
 import time
 from pathlib import Path
 
+from . import edits, notes, product, team, trash, usage
 from . import namespaces as nsmod
-from . import notes, product, team, trash, usage
 from .files import network_path
 from .project import ProjectError
 from .settings import GLOBAL, Config, is_namespace_folder, shown, source_key, unsafe_name
@@ -85,6 +85,70 @@ class Memory:
                 return {"saved": False, "existing": existing,   # its title is another note's text
                         "reason": "This note already says the same. To replace it, write again with its id in supersedes."}
         return {"namespace": ns, **self.store.write(ns, title, body, meta, shared=shared)}
+
+    def projects(self) -> dict[str, int]:
+        """Every namespace with notes, and how many. This and the next five are for the owner's window, which sees all."""
+        self.store._safe_refresh()
+        return self.store.counts()
+
+    def browse(self, namespaces: list[str], words: str = "", limit: int = 50, offset: int = 0) -> dict:
+        """The notes there, newest first, or those with these words, best first."""
+        if words:
+            return {"items": self.store.search(words, namespaces, limit, with_modified=True), "more": False}
+        found = self.store.list(namespaces, None, limit, offset)
+        return {"items": found["items"], "more": found["has_more"]}
+
+    def add(self, namespace: str, title: str, body: str) -> dict:
+        if namespace != GLOBAL and (team.is_team(namespace) or namespace not in self.store.counts()):
+            raise ValueError("a note can be added only to a project that has notes of yours, or to all projects")
+        return self.store.write(namespace, title, body, {})
+
+    def _one(self, id: str) -> dict:
+        found = [n for n in self.store.find(id) if n["id"] == id]
+        if not found:
+            raise LookupError("this note is no longer there")
+        return found[0]
+
+    def open(self, id: str, version: str | None = None) -> dict:
+        """A note as its owner's window shows it: the text to edit, what `edit` needs to know it by, and why it cannot be
+        changed, if so. With version, the text of that earlier version."""
+        note = self._one(id)
+        out = self.store.get(id, list(self.store.counts()))   # a team note is read safely there
+        if team.is_team(note["namespace"]):
+            data = out.pop("text").encode()
+        else:
+            out.pop("text")
+            data = Path(note["path"]).read_bytes()
+        shown_data = edits.version(self.cfg, note, version) if version else data
+        parsed = notes.parse(shown_data.decode("utf-8", errors="replace"), note["stem"])
+        fixed = edits.fixed(self.cfg, note["namespace"], Path(note["path"]))
+        return {**out, "title": parsed.title, "body": edits.text_of(parsed.body), "path": note["path"], "fixed": fixed,
+                "seen": edits.digest(data), "versions": edits.versions(self.cfg, note)}
+
+    def edit(self, id: str, seen: str, title: str, body: str) -> dict:
+        """Change a note's title and text. edits.Changed when it is no longer the note that `open` showed."""
+        note = self._one(id)
+        try:
+            text = Path(note["path"]).read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            raise ValueError("this file is not UTF-8 text: change it in an editor") from None
+        if edits.digest(text.encode()) != seen:   # before revise, whose complaint would be about another text
+            raise edits.Changed("this note was changed since you opened it")
+        return self._replace(note, seen, edits.revise(text, note["stem"], title, body).encode())
+
+    def restore(self, id: str, seen: str, version: str) -> dict:
+        """Bring back an earlier version. The present one becomes an earlier version in turn."""
+        note = self._one(id)
+        return self._replace(note, seen, edits.version(self.cfg, note, version))
+
+    def _replace(self, note: dict, seen: str, new: bytes) -> dict:
+        before = self.store.get(note["id"], everywhere := list(self.store.counts())).get("linked_from", [])
+        edits.replace(self.cfg, note, seen, new)
+        warnings = self._reindexed()["warnings"]
+        after = {n["id"] for n in self.store.get(note["id"], everywhere).get("linked_from", [])}
+        # they name the old title: the caller tells the user
+        return {"id": note["id"], "seen": edits.digest(new), "unlinked": [n for n in before if n["id"] not in after],
+                "warnings": warnings}
 
     def forget(self, name: str) -> dict:
         """Move the one note with this id, title or file name to the trash. For the command line, never for an AI tool."""
@@ -328,6 +392,24 @@ class ServerMemory:
     def write(self, title: str, body: str, project_dir: str | None = None, *args, **kw) -> dict:
         self._see(project_dir)
         return self._change("write", "The note was not saved", title, body, project_dir, *args, **kw)
+
+    def projects(self) -> dict[str, int]:
+        return self._read("projects")
+
+    def browse(self, *args, **kw) -> dict:
+        return self._read("browse", *args, **kw)
+
+    def add(self, namespace: str, title: str, body: str) -> dict:
+        return self._change("add", "The note was not saved", namespace, title, body)
+
+    def open(self, id: str, version: str | None = None) -> dict:
+        return self._read("open", id, version)
+
+    def edit(self, id: str, seen: str, title: str, body: str) -> dict:
+        return self._change("edit", "Your change was not saved", id, seen, title, body)
+
+    def restore(self, id: str, seen: str, version: str) -> dict:
+        return self._change("restore", "Nothing was brought back", id, seen, version)
 
     def forget(self, name: str) -> dict:
         return self._change("forget", "Nothing was forgotten", name)

@@ -1,5 +1,5 @@
 """Forgetting a note and taking that back. A forgotten note moves to the trash folder beside the notes; nothing here
-deletes one for good, and no AI tool can reach this: only the command line does."""
+deletes one for good, and no memory tool can reach this: only the command line and the window do."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import json
 import os
 from pathlib import Path
 
-from . import notes, team
-from .settings import Config, safe_name, shown
+from . import edits, notes, team
+from .settings import Config, shown
 
 FOLDER = "trash"
 RECORD = "from.json"
@@ -23,10 +23,8 @@ def _root(cfg: Config) -> Path:
 def move(cfg: Config, note: dict) -> dict:
     """Move one note, as relations.find gives it, to the trash."""
     path, ns = Path(note["path"]), note["namespace"]
-    if team.is_team(ns):
-        raise ValueError(f"{shown(path)} is a shared note of its project: delete the file there and commit that")
-    if not any(path.is_relative_to(d) for d in (cfg.write_dir(ns), cfg.data_dir / "notes" / safe_name(ns))):
-        raise ValueError(f"{shown(path)} is in a folder of yours that is only searched here: delete the file there")
+    if why := edits.fixed(cfg, ns, path):
+        raise ValueError(f"{why}: delete the file there" + (" and commit that" if team.is_team(ns) else ""))
     now = dt.datetime.now(dt.timezone.utc)
     with contextlib.suppress(ValueError):   # so an undo still works after the whole folder moved to another computer
         path = path.relative_to(cfg.data_dir)
