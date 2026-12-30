@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from . import product
@@ -96,13 +97,19 @@ def write_atomic(path: Path, text: str, newline: str | None = None) -> None:
             f.write(text)
         if path.exists():
             os.chmod(tmp, path.stat().st_mode)
-        for wait in (0.01, 0.02, 0.05, 0.1, 0.2, 0.5, None):
-            try:
-                os.replace(tmp, path)
-                break
-            except PermissionError:   # Windows, while another program reads the file, which takes a moment
-                if os.name != "nt" or wait is None:
-                    raise
-                time.sleep(wait)
+        move(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def move(source: Path, target: Path, check: Callable[[], None] = lambda: None) -> None:
+    """os.replace, tried for a second: Windows refuses it while another program reads the file, which takes a moment.
+    check runs before each try and may raise."""
+    for wait in (0.01, 0.02, 0.05, 0.1, 0.2, 0.5, None):
+        check()
+        try:
+            return os.replace(source, target)
+        except PermissionError:
+            if os.name != "nt" or wait is None:
+                raise
+            time.sleep(wait)

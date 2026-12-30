@@ -70,7 +70,7 @@ def parse(text: str, fallback_title: str) -> Note:
     """Front matter is read as flat `key: value` lines; nested keys are flattened (metadata.type -> type).
     A block scalar (`key: >-` and more-indented lines) is folded into one line."""
     meta: dict[str, str] = {}
-    body = text
+    body = text = text.removeprefix("\ufeff")   # some Windows editors begin a file with this mark
     m = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n?", text, re.S)
     if m:
         body = text[m.end():]

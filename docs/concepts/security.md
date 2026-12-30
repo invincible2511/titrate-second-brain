@@ -91,7 +91,8 @@ Once an AI tool reads a note, its text becomes part of what the tool sends to it
 `second-brain open` runs a small server on this machine that shows your notes in a browser window. It can change notes, so it lets in only you:
 
 - It listens on `127.0.0.1` only, and stops with Ctrl+C or half an hour after its page is closed.
-- Every answer needs a key that only the opened page has. The address given to the browser holds a code instead, which works once, within two minutes, and on Linux and macOS only for your own account.
+- It answers nothing about your notes without a key that only the opened page has. The address given to the browser holds a code instead, which works once, within two minutes, and on Linux and macOS only for your own account.
+- When a window seems to be open already, `second-brain open` first makes the program on that port prove that it knows the key, so another program there cannot pass for your notes.
 - It refuses requests whose `Host` or `Origin` names another site, and its page loads nothing from the internet.
 - Text in a note stays text: nothing in it can run in the page.
 - It is not an MCP tool, and no memory tool can reach it. An AI tool that you allow to run commands acts as you, and can open it or change the files, like any program of yours.
@@ -158,7 +159,7 @@ A repository's remote is what its `.git/config` says. `git clone` writes the add
 ## Integrity and loss
 
 - **Nothing is deleted automatically.** The second brain never edits or deletes a note by itself. To correct one, an AI tool writes a new note that lists it in `supersedes`; the old file stays where it is and search leaves it out. Fading and `second-brain review` only reorder and suggest.
-- **Forgetting has a way back.** `second-brain forget` moves a note, with a record of where it was, to the `trash` folder in the data folder, and `--undo` puts it back unchanged, never over a newer note. The notes window forgets in the same way. Nothing empties the trash: delete that folder yourself when you want a note gone for good, and look in your backups too. No MCP tool can forget a note. A note in a folder of your own, or a team note, is never moved.
+- **Forgetting has a way back.** `second-brain forget` moves a note, with a record of where it was, to the `trash` folder in the data folder, and `--undo` puts it back unchanged, never over a newer note. The notes window forgets in the same way. Earlier versions of the note go along and come back with it. Nothing empties the trash: delete that folder yourself when you want a note gone for good, and look in your backups too. No MCP tool can forget a note. A note in a folder of your own, or a team note, is never moved.
 - **Changing has a way back too.** When you save a change in the notes window, the earlier version is kept under `history/` first. If another program changed the note since you opened it, nothing is saved and you are told; your text stays in the window. Earlier versions are not copied to `backup_dir`.
 - **What the second brain does remove on its own:** versions of a note older than its last 50, its own temporary files older than a day (in a team folder, only names shaped exactly like its temporary files), index snapshots in `backup_dir` older than `snapshot_keep_days` (30 by default), seen files after seven days, recall pointer events in `usage.db` after 90 days, and index rows for notes whose files are gone. A damaged index is renamed aside, not deleted.
 - **Writes are all or nothing.** A note is written to a temporary file, flushed to disk, then given its name in a way that fails if the name is taken, so a note never replaces another file and is never left half written. A note is not written below `min_free_gb` of free space.

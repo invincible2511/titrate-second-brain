@@ -204,34 +204,33 @@ def _days(text: str) -> int:
 def cmd_open(args: argparse.Namespace) -> int:
     from .commands import MemoryOff, SettingsError, _bad_settings, _config
     from .ui import server, window
-    from .ui.api import NotesApi, page
+    from .ui.api import NotesApi, page, state
 
     def show(address: str) -> None:
         if args.no_open or not window.show(address, app=not args.browser):
-            print(f"Open this address within two minutes. It works once: {address}")
+            print(f"Open this address within two minutes. It works once: {address}", flush=True)
 
     if args.port is not None and not 0 < args.port < 65536:
         return _fail("--port must be a number from 1 to 65535")
-    address = server.running(page()) if args.port is None else None
-    if address:
-        print("Your notes are open already.")
-        show(address)
-        return 0
     try:
         cfg = _config()
     except MemoryOff as exc:
         return _fail(str(exc))
     except (SettingsError, ValueError) as exc:
         return _fail(_bad_settings(exc))
+    address = server.running(page(), state(cfg)) if args.port is None else None
+    if address:
+        print("Your notes are open already.")
+        show(address)
+        return 0
     api = NotesApi(cfg)
     try:
         try:
             started = server.start(page(), api, args.port)
         except OSError as exc:
             return _fail(f"port {args.port} cannot be used: {exc.strerror or exc}")
-        show(started.address())
         print("Your notes are open. Close them with Ctrl+C; this also stops half an hour after the page is closed.", flush=True)
-        server.serve(started)
+        server.serve(started, lambda: show(started.address()))
     finally:
         api.memory.close()
     return 0

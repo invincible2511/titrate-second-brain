@@ -24,6 +24,7 @@ import threading
 import time
 import traceback
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -222,6 +223,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(403, {"error": f"Only the user who started {self.server.page.name} can open this."})
             ok = self.server.use_code(data.get("code"))
             return self._json(200, {"token": self.server.token}) if ok else self._json(403, {"error": "This link was used already."})
+        if path == "/api/hello":   # asked before anyone trusts this port with the token, so without one
+            return self._json(200, {"proof": proof(self.server.token, str(data.get("nonce", ""))[:100])})
         self._call("POST", path, data)
 
     def _call(self, method: str, path: str, data: dict) -> None:
@@ -230,6 +233,9 @@ class Handler(BaseHTTPRequestHandler):
         self.server.last = time.monotonic()
         if (method, path) == ("POST", "/api/code"):
             return self._json(200, {"code": self.server.new_code()})
+        if (method, path) == ("POST", "/api/stop"):
+            self._json(200, {})
+            return threading.Thread(target=self.server.shutdown, daemon=True).start()
         work = self.server.api.routes.get((method, path))
         if work is None:
             return self._json(404, {"error": "There is nothing here."})
@@ -248,17 +254,39 @@ def _record(page: Page) -> Path:
     return cache_dir() / page.record
 
 
-def running(page: Page) -> str | None:
-    """The address of this page when it is open already, with a new code in it."""
+def proof(token: str, nonce: str) -> str:
+    """What only a program that knows the token can answer."""
+    return hmac.new(token.encode(), f"page {nonce}".encode(), "sha256").hexdigest()
+
+
+def running(page: Page, state: str | None = None) -> str | None:
+    """The address of this page when it is open already, with a new code in it. When it was started in another state than
+    the one given, such as other settings, it is stopped, so that a new one can take its place."""
     try:
         known = json.loads(_record(page).read_text(encoding="utf-8"))
-        base = f"http://127.0.0.1:{int(known['port'])}"
-        request = urllib.request.Request(base + "/api/code", b"{}", {"Content-Type": "application/json",
-                                                                     "X-Page-Token": str(known["token"])})
-        # no proxy: the token must not leave this machine
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=3) as answer:
-            return f"{base}/#enter={json.loads(answer.read())['code']}"
-    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):   # also when another program has the port now
+        base, token = f"http://127.0.0.1:{int(known['port'])}", str(known["token"])
+
+        def ask(path: str, data: dict, **headers: str) -> dict:
+            request = urllib.request.Request(base + path, json.dumps(data).encode(), {"Content-Type": "application/json", **headers})
+            # no proxy: the token must not leave this machine
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=3) as answer:
+                return json.loads(answer.read())
+
+        nonce = secrets.token_urlsafe(24)
+        if not hmac.compare_digest(str(ask("/api/hello", {"nonce": nonce})["proof"]).encode(), proof(token, nonce).encode()):
+            return None   # the page has gone, and another program has its port now
+        key = {"X-Page-Token": token}
+        if state is not None and known.get("state") != state:
+            ask("/api/stop", {}, **key)
+            for _ in range(60):   # until its port is free again
+                with socket.socket() as s:
+                    s.settimeout(0.5)
+                    if s.connect_ex(("127.0.0.1", int(known["port"]))):
+                        break
+                time.sleep(0.05)
+            return None
+        return f"{base}/#enter={ask('/api/code', {}, **key)['code']}"
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError):   # also when another program has the port now
         return None
 
 
@@ -272,14 +300,16 @@ def start(page: Page, api, port: int | None = None) -> Server:
         return Server(page, api, 0)
 
 
-def serve(server: Server) -> None:
-    """Answer until Ctrl+C, or until the page has been closed for a while."""
-    record = json.dumps({"port": server.server_port, "token": server.token})
+def serve(server: Server, ready: Callable[[], None] = lambda: None) -> None:
+    """Answer until Ctrl+C, or until the page has been closed for a while. ready runs beside it: a browser in the terminal
+    only returns when it is closed, and until then it wants answers."""
+    record = json.dumps({"port": server.server_port, "token": server.token, "state": getattr(server.api, "state", None)})
     file = _record(server.page)
     file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     write_atomic(file, record)   # readable by this user only
     threading.Thread(target=server.stop_when_idle, name="page-idle", daemon=True).start()
     threading.Thread(target=server.api.warm, name="page-warm", daemon=True).start()
+    threading.Thread(target=ready, name="page-ready", daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -24,7 +24,7 @@ An open note shows its Markdown, the notes it links to and those that link to it
 **New note** asks for a title, the text and where it is used. **Edit** changes the title and text of a note; Ctrl+S saves. What you save is what your AI tools find next.
 
 - You can open other notes while you write. A note marked **Not saved yet** keeps your text until you save it, discard it or close the window.
-- If another program changed the note meanwhile, nothing is overwritten: copy your text, then look at the newer version.
+- If another program changed the note meanwhile, nothing is overwritten: copy your text, then look at the newer version. If the note is gone, you can save your text as a new note.
 - If other notes link to the old title, you are told which ones.
 
 Every save keeps what was there before. **Undo** takes the last save back, and **earlier versions** below a note bring back any of the last 50.

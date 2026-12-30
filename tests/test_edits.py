@@ -2,6 +2,7 @@
 
 import os
 import random
+import threading
 from pathlib import Path
 
 import pytest
@@ -100,6 +101,9 @@ def test_every_edit_can_be_undone_byte_for_byte(memory, note):
     ("# Head\n\nOld.\n", "Head", "# Other head\n\nOld.", "# Other head\n\nOld.\n"),
     ("---\ntitle: A\n---\n\nSame.  \n\n\n", "A", "Same.  ", "---\ntitle: A\n---\n\nSame.  \n\n\n"),
     ("---\ntitle: A\n---\n", "A", "Now there is text.", "---\ntitle: A\n---\nNow there is text.\n"),
+    ("---\r\ntitle: A\r\n---", "A", "Now there is text.", "---\r\ntitle: A\r\n---\r\nNow there is text.\r\n"),
+    ("\ufeff---\r\ntitle: A\r\ntags: [x]\r\n---\r\nOld.\r\n", "B", "New.", "\ufeff---\r\ntitle: B\r\ntags: [x]\r\n---\r\nNew.\r\n"),
+    ("\ufeffOld.\n", "B", "Old.", "\ufeff---\ntitle: B\n---\n\nOld.\n"),
 ])
 def test_only_the_title_and_the_text_change(text, title, body, want):
     assert edits.revise(text, "deploy", title, body) == want
@@ -186,6 +190,72 @@ def test_a_failed_save_leaves_the_note_as_it_was(memory, note, monkeypatch):
     with pytest.raises(OSError):
         memory.edit(nid, opened["seen"], "Deploy", "x")
     assert path.read_bytes() == before and [p.name for p in path.parent.iterdir()] == [path.name]
+    assert memory.open(nid)["versions"] == []
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows refuses to replace a file that is open")
+def test_a_file_that_another_program_reads_for_a_moment_is_still_saved(memory, note):
+    nid = note()
+    opened = memory.open(nid)
+    reader = open(opened["path"], "rb")
+    timer = threading.Timer(0.15, reader.close)
+    timer.start()
+    try:
+        memory.edit(nid, opened["seen"], "Deploy", "On Fridays.")
+    finally:
+        timer.join()
+    assert memory.open(nid)["body"] == "On Fridays." and len(memory.open(nid)["versions"]) == 1
+
+
+def test_a_save_names_the_version_it_made_and_one_without_a_change_makes_none(memory, note):
+    nid = note("---\ntitle: Deploy\n---\nOn Tuesdays.\n")
+    first = memory.edit(nid, memory.open(nid)["seen"], "Deploy", "On Fridays.")
+    assert [first["version"]] == memory.open(nid)["versions"]
+    assert memory.edit(nid, first["seen"], "Deploy", "On Fridays.\n\n")["version"] is None
+    assert [first["version"]] == memory.open(nid)["versions"]
+
+
+def test_earlier_versions_go_along_with_a_forgotten_note(memory):
+    nid = memory.add(GLOBAL, "Plan", "First.")["id"]
+    memory.edit(nid, memory.open(nid)["seen"], "Plan", "Second.")
+    gone = memory.forget(nid)
+    again = memory.add(GLOBAL, "Plan", "Another note.")
+    assert again["id"] == nid and memory.open(nid)["versions"] == []
+    memory.forget(nid)
+    memory.put_back(entry=gone["entry"])
+    note = memory.open(nid)
+    assert note["body"] == "Second." and [memory.open(nid, v)["body"] for v in note["versions"]] == ["First."]
+    assert [p.name for p in (memory.cfg.data_dir / "trash").iterdir()] != [] and not Path(gone["trash"]).parent.exists()
+
+
+def test_a_note_that_cannot_be_forgotten_keeps_its_versions(memory, note, monkeypatch):
+    nid = note()
+    memory.edit(nid, memory.open(nid)["seen"], "Deploy", "On Fridays.")
+    path, real = path_of(memory, nid), Path.unlink
+
+    def held(self, *args, **kw):
+        if self == path:
+            raise PermissionError(13, "in use")
+        return real(self, *args, **kw)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "unlink", held)
+        with pytest.raises(PermissionError):
+            memory.forget(nid)
+    assert path.exists() and len(memory.open(nid)["versions"]) == 1 and not list((memory.cfg.data_dir / "trash").iterdir())
+
+
+def test_a_note_that_is_gone_is_said_to_be_gone(memory, note):
+    nid = note()
+    seen = memory.open(nid)["seen"]
+    path_of(memory, nid).unlink()
+    with pytest.raises(LookupError, match="no longer there"):
+        memory.edit(nid, seen, "Deploy", "x")
+
+
+def test_a_new_note_can_be_changed_right_away(memory):
+    made = memory.add(GLOBAL, "Plan", "First.")
+    assert memory.edit(made["id"], made["seen"], "Plan", "Second.")["version"]
 
 
 def test_only_so_many_versions_are_kept(memory, note, monkeypatch):

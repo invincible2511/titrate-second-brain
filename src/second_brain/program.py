@@ -128,7 +128,9 @@ def update(p: Program, agree: Callable[[], bool]) -> int:
               f"{found['update']}", file=sys.stderr)
         return 2
     if after and after == p.version:
-        print(f"{mark('good')} You have the newest version, {p.version}.")
+        print(f"{mark('good')} Nothing newer was installed: you have {p.version}.")
+        if found["kind"] == "uv":   # it keeps to a version that was asked for by number
+            print(f"If you once chose this version by its number, get the newest with: uv tool install {p.package}@latest")
     else:
         print(f"{mark('good')} {p.title} is updated{f' to {after}' if after else ''}. Restart your AI tools to use it.")
     return 0

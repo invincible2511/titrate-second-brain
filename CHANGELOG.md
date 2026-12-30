@@ -14,6 +14,10 @@ Notable changes to Titrate Second Brain. The format follows [Keep a Changelog](h
 
 - `second-brain --help` lists the commands in groups. In a terminal it uses a few colours, unless `NO_COLOR` is set.
 
+### Fixed
+
+- A note file that starts with a byte order mark, as some Windows editors write it, now shows its own title, type and tags after the next change to it or `second-brain rebuild`.
+
 ## [0.1.1] - 2026-12-28
 
 ### Changed

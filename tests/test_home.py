@@ -145,7 +145,7 @@ def test_update_asks_and_says_what_came_of_it(updates, capsys):
     assert program.update(HERE, lambda: True) == 0 and ran == ["uv tool upgrade x"]
     assert "updated to 1.1.0" in capsys.readouterr().out
     updates(0, "1.0.0")
-    assert program.update(HERE, lambda: True) == 0 and "newest version, 1.0.0" in capsys.readouterr().out
+    assert program.update(HERE, lambda: True) == 0 and "Nothing newer was installed: you have 1.0.0" in capsys.readouterr().out
 
 
 def test_an_update_that_failed_is_never_called_done(updates, capsys):

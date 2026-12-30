@@ -21,6 +21,10 @@ def in_wsl() -> bool:
     return sys.platform == "linux" and bool(os.environ.get("WSL_DISTRO_NAME"))
 
 
+def desktop() -> bool:
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
 def app_browser() -> str | None:
     """A browser that can show one page as an app, without tabs or an address bar."""
     if os.name == "nt":
@@ -31,7 +35,7 @@ def app_browser() -> str | None:
     elif in_wsl():   # a page in WSL opens in the browser of Windows, which reaches the same address
         places = [Path("/mnt/c", root, name) for name in WINDOWS for root in ("Program Files", "Program Files (x86)")]
     else:
-        return next(filter(None, map(shutil.which, NAMES)), None) if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") else None
+        return next(filter(None, map(shutil.which, NAMES)), None) if desktop() else None
     return next((str(p) for p in places if p.is_file()), None)
 
 
@@ -47,6 +51,8 @@ def show(address: str, app: bool = True) -> bool:
             return True
         except OSError:
             pass
+    if sys.platform.startswith("linux") and not in_wsl() and not desktop():
+        return False   # only a browser in the terminal could be left, and the page does not work in one
     try:
         return webbrowser.open(address)
     except webbrowser.Error:

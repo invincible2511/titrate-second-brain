@@ -5,8 +5,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .. import edits, trash
+from .. import __version__, edits, trash
 from ..api import ServerMemory
+from ..config import settings_path
 from ..settings import GLOBAL, Config
 from ..store import LockedError
 from .server import Page, Refused, text
@@ -28,9 +29,16 @@ def project_name(ns: str) -> str:
     return f"{name} (shared)" if kind == "team" else name
 
 
+def state(cfg: Config) -> str:
+    """Differs when an open window works with other settings, or with another version of this program, than a new one would."""
+    file = settings_path()
+    used = [__version__, str(cfg.data_dir), file.read_text(encoding="utf-8", errors="replace") if file.is_file() else ""]
+    return edits.digest("\0".join(used).encode())
+
+
 class NotesApi:
     def __init__(self, cfg: Config) -> None:
-        self.cfg, self.memory = cfg, ServerMemory(cfg)
+        self.cfg, self.memory, self.state = cfg, ServerMemory(cfg), state(cfg)
         self.routes = {("GET", "/api/notes"): self.notes, ("GET", "/api/note"): self.note, ("GET", "/api/forgotten"): self.forgotten}
         for name in ("add", "edit", "restore", "forget", "put_back"):
             self.routes["POST", f"/api/note/{name}"] = self._saves(getattr(self, name))
@@ -96,10 +104,11 @@ class NotesApi:
     def forget(self, data: dict) -> dict:
         name = text(data, "id", 2000)
         self.memory.open(name)   # an id and nothing else: a title could be another note's by now
-        return {k: v for k, v in self.memory.forget(name).items() if k in ("id", "title", "replaced", "warnings")}
+        return {k: v for k, v in self.memory.forget(name).items() if k in ("id", "title", "entry", "replaced", "warnings")}
 
     def put_back(self, data: dict) -> dict:
-        return {k: v for k, v in self.memory.put_back(text(data, "id", 2000) or None).items() if k in ("id", "title", "warnings")}
+        done = self.memory.put_back(entry=text(data, "entry", 300) or "?")   # never just the latest one
+        return {k: v for k, v in done.items() if k in ("id", "title", "warnings")}
 
     def forgotten(self, data: dict) -> dict:
-        return {"notes": [{"id": e["id"], "title": e["title"], "at": e["forgotten"]} for e in trash.entries(self.cfg)[:200]]}
+        return {"notes": [{"entry": e["entry"], "title": e["title"], "at": e["forgotten"]} for e in trash.entries(self.cfg)[:200]]}

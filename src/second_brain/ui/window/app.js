@@ -22,7 +22,7 @@ function App() {
       ${data && html`<div class="projects"><h2>Projects</h2><ul class="scroll">
         <li><button aria-pressed=${!data.project} onClick=${() => choose("")}><span>All notes</span><small aria-label=${plural(all, "note")}>${all}</small></button></li>
         ${data.projects.map((p) => html`<li key=${p.id}><button aria-pressed=${p.id === data.project} title=${p.id} onClick=${() => choose(p.id)}><span>${p.name}</span><small aria-label=${plural(p.notes, "note")}>${p.notes}</small></button></li>`)}</ul></div>`}
-      <div class="foot">${data?.forgotten > 0 && html`<a class="theme forgotten" href="#notes/forgotten"><${Icon} name="trash" size="18" /><span>Forgotten (${data.forgotten})</span></a>`}
+      <div class="foot">${data?.forgotten > 0 && html`<a class="theme forgotten" href="#notes/forgotten" aria-label=${`Forgotten notes (${data.forgotten})`}><${Icon} name="trash" size="18" /><span>Forgotten (${data.forgotten})</span></a>`}
         <${Theme} theme=${theme} set=${setTheme} /></div>
     </aside>
     <main class="sheet" id="main">

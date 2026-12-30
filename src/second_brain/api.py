@@ -101,7 +101,8 @@ class Memory:
     def add(self, namespace: str, title: str, body: str) -> dict:
         if namespace != GLOBAL and (team.is_team(namespace) or namespace not in self.store.counts()):
             raise ValueError("a note can be added only to a project that has notes of yours, or to all projects")
-        return self.store.write(namespace, title, body, {})
+        out = self.store.write(namespace, title, body, {})
+        return {**out, "seen": edits.digest(Path(out["path"]).read_bytes())}   # so that it can be changed right away
 
     def _one(self, id: str) -> dict:
         found = [n for n in self.store.find(id) if n["id"] == id]
@@ -132,6 +133,8 @@ class Memory:
             text = Path(note["path"]).read_bytes().decode("utf-8")
         except UnicodeDecodeError:
             raise ValueError("this file is not UTF-8 text: change it in an editor") from None
+        except FileNotFoundError:   # removed or renamed since the index was made
+            raise LookupError("this note is no longer there") from None
         if edits.digest(text.encode()) != seen:   # before revise, whose complaint would be about another text
             raise edits.Changed("this note was changed since you opened it")
         return self._replace(note, seen, edits.revise(text, note["stem"], title, body).encode())
@@ -143,11 +146,11 @@ class Memory:
 
     def _replace(self, note: dict, seen: str, new: bytes) -> dict:
         before = self.store.get(note["id"], everywhere := list(self.store.counts())).get("linked_from", [])
-        edits.replace(self.cfg, note, seen, new)
+        version = edits.replace(self.cfg, note, seen, new)
         warnings = self._reindexed()["warnings"]
         after = {n["id"] for n in self.store.get(note["id"], everywhere).get("linked_from", [])}
         # they name the old title: the caller tells the user
-        return {"id": note["id"], "seen": edits.digest(new), "unlinked": [n for n in before if n["id"] not in after],
+        return {"id": note["id"], "seen": edits.digest(new), "version": version, "unlinked": [n for n in before if n["id"] not in after],
                 "warnings": warnings}
 
     def forget(self, name: str) -> dict:
@@ -160,9 +163,9 @@ class Memory:
         out = trash.move(self.cfg, found[0])
         return {**out, "replaced": bool(found[0]["supersedes"]), **self._reindexed()}
 
-    def put_back(self, name: str | None = None) -> dict:
-        """Undo forget, for the latest forgotten note or the one with this name."""
-        return {**trash.put_back(self.cfg, name), **self._reindexed()}
+    def put_back(self, name: str | None = None, entry: str | None = None) -> dict:
+        """Undo forget, for the latest forgotten note, the one with this name, or exactly this entry of the trash."""
+        return {**trash.put_back(self.cfg, name, entry), **self._reindexed()}
 
     def _reindexed(self) -> dict:
         problem = self.store._safe_refresh(force=True).get("error")
@@ -414,8 +417,8 @@ class ServerMemory:
     def forget(self, name: str) -> dict:
         return self._change("forget", "Nothing was forgotten", name)
 
-    def put_back(self, name: str | None = None) -> dict:
-        return self._change("put_back", "Nothing was put back", name)
+    def put_back(self, name: str | None = None, entry: str | None = None) -> dict:
+        return self._change("put_back", "Nothing was put back", name, entry)
 
     def _change(self, what: str, busy: str, *args, **kw) -> dict:
         if self._held is not None:

@@ -15,7 +15,7 @@ from second_brain import cli, trash
 from second_brain.api import Memory
 from second_brain.settings import load
 from second_brain.ui import server, window
-from second_brain.ui.api import LONG, PAGE_SIZE, NotesApi, page, project_name
+from second_brain.ui.api import LONG, PAGE_SIZE, NotesApi, page, project_name, state
 
 HERE = server.STATIC.parent
 SHOP = "github.com/someone/shop"
@@ -158,9 +158,10 @@ def test_a_note_is_added_changed_brought_back_forgotten_and_put_back(live):
 
     assert ask(live, "/api/note/forget", {"id": note["id"]})[0] == 200
     assert ask(live, f"/api/note?id={note['id']}")[0] == 404
-    assert [n["title"] for n in ask(live, "/api/forgotten")[1]["notes"]] == ["Tabs"]
+    [gone] = ask(live, "/api/forgotten")[1]["notes"]
+    assert gone["title"] == "Tabs"
     assert ask(live, "/api/notes")[1]["forgotten"] == 1
-    assert ask(live, "/api/note/put_back", {"id": note["id"]})[0] == 200
+    assert ask(live, "/api/note/put_back", {"entry": gone["entry"]})[0] == 200
     assert ask(live, f"/api/note?id={note['id']}")[1]["title"] == "Tabs"
 
 
@@ -172,6 +173,17 @@ def test_a_note_that_changed_meanwhile_is_not_overwritten(live):
     status, answer, _ = ask(live, "/api/note/edit", {**first, "body": "Eight spaces."})
     assert status == 409 and "changed" in answer["error"].lower()
     assert ask(live, f"/api/note?id={name}")[1]["body"].strip() == "Four spaces."
+
+
+def test_the_forgotten_note_that_was_chosen_comes_back(live):
+    for body in ("The older one.", "The newer one."):
+        name = write("global", "Plan", body)
+        assert ask(live, "/api/note/forget", {"id": name})[0] == 200
+    older = ask(live, "/api/forgotten")[1]["notes"][1]
+    assert ask(live, "/api/note/put_back", {})[0] == 404
+    assert ask(live, "/api/note/put_back", {"entry": "../" + older["entry"]})[0] == 404
+    assert ask(live, "/api/note/put_back", {"entry": older["entry"]})[0] == 200
+    assert ask(live, f"/api/note?id={name}")[1]["body"] == "The older one."
 
 
 def test_forgetting_takes_an_id_and_never_a_title(live):
@@ -223,6 +235,59 @@ def test_open_prints_an_address_that_works_and_a_second_one_joins_it(monkeypatch
     assert "open already" in out
     codes = re.findall(r"http://127\.0\.0\.1:\d+/#enter=(\S+)", out)
     assert len(set(codes)) == 2 and all(started[0].use_code(c) for c in codes)
+
+
+@pytest.fixture
+def recorded(live):
+    file = server._record(page())
+    file.parent.mkdir(parents=True, exist_ok=True)
+
+    def write_record(**other):
+        file.write_text(json.dumps({"port": live.server_port, "token": live.token, "state": live.api.state, **other}), encoding="utf-8")
+    write_record()
+    return write_record
+
+
+def test_only_a_server_that_knows_the_token_is_taken_for_this_one(live, recorded, monkeypatch):
+    assert server.running(page())
+    asked = []
+    monkeypatch.setattr(server.Handler, "do_POST", lambda self: asked.append(dict(self.headers)) or self._json(200, {"proof": "x", "code": "x"}))
+    assert server.running(page()) is None
+    assert len(asked) == 1 and live.token not in str(asked)
+
+
+def test_a_window_with_other_settings_or_another_version_makes_way(live, recorded):
+    assert server.running(page(), live.api.state)
+    before = state(load())
+    assert cli.main(["recall", "off"]) == 0
+    assert state(load()) != before
+    assert server.running(page(), state(load())) is None
+    assert live._BaseServer__is_shut_down.wait(5)
+
+
+def test_the_page_opens_while_the_server_already_answers(live, api, monkeypatch):
+    answered = threading.Event()
+    s = server.Server(page(), api, 0)
+
+    def browser_in_the_terminal():   # it only returns when its user closes it
+        assert ask(s, "/")[0] == 200
+        answered.set()
+        s.shutdown()
+
+    thread = threading.Thread(target=server.serve, args=(s, browser_in_the_terminal), daemon=True)
+    thread.start()
+    assert answered.wait(10)
+    thread.join(10)
+    assert not thread.is_alive()
+
+
+def test_without_a_desktop_no_browser_is_started(monkeypatch):
+    monkeypatch.setattr(window.sys, "platform", "linux")
+    monkeypatch.setattr(window.os, "name", "posix")
+    for name in ("DISPLAY", "WAYLAND_DISPLAY", "WSL_DISTRO_NAME"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(window.webbrowser, "open", lambda _: pytest.fail("nothing should open"))
+    assert window.show("http://127.0.0.1:1/") is False
 
 
 def test_open_says_why_it_cannot(monkeypatch, capsys):
