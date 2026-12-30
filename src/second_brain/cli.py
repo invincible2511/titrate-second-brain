@@ -9,7 +9,7 @@ import sys
 
 import second_brain
 
-HTTP_PORT = 8768  # `second-brain mcp --http`; Titrate uses 8766 and 8767
+HTTP_PORT = 8768  # `second-brain mcp --http`; the notes window uses 8769, and Titrate 8766 and 8767
 
 
 def _fail(message: str, code: int = 2) -> int:
@@ -201,6 +201,90 @@ def _days(text: str) -> int:
     return n
 
 
+def cmd_open(args: argparse.Namespace) -> int:
+    from .commands import MemoryOff, SettingsError, _bad_settings, _config
+    from .ui import server, window
+    from .ui.api import NotesApi, page
+
+    def show(address: str) -> None:
+        if args.no_open or not window.show(address, app=not args.browser):
+            print(f"Open this address within two minutes. It works once: {address}")
+
+    if args.port is not None and not 0 < args.port < 65536:
+        return _fail("--port must be a number from 1 to 65535")
+    address = server.running(page()) if args.port is None else None
+    if address:
+        print("Your notes are open already.")
+        show(address)
+        return 0
+    try:
+        cfg = _config()
+    except MemoryOff as exc:
+        return _fail(str(exc))
+    except (SettingsError, ValueError) as exc:
+        return _fail(_bad_settings(exc))
+    api = NotesApi(cfg)
+    try:
+        try:
+            started = server.start(page(), api, args.port)
+        except OSError as exc:
+            return _fail(f"port {args.port} cannot be used: {exc.strerror or exc}")
+        show(started.address())
+        print("Your notes are open. Close them with Ctrl+C; this also stops half an hour after the page is closed.", flush=True)
+        server.serve(started)
+    finally:
+        api.memory.close()
+    return 0
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    from .connect import find_executable
+    from .product import COMMAND, TITLE
+    from .program import Program, update
+
+    this = Program(TITLE, "titrate-second-brain", COMMAND, second_brain.__version__, __file__, lambda: find_executable()[0] or "")
+    return update(this, lambda: args.yes or _ask_yes("Go ahead?"))
+
+
+def cmd_home(parser: argparse.ArgumentParser) -> int:
+    from . import home
+
+    def do(*words: str) -> int:
+        args = parser.parse_args(words)
+        return args.func(args)
+
+    return home.run({"open": lambda: do("open"), "add": lambda text: do("add", "--", text), "setup": lambda: do("setup"),
+                     "doctor": lambda: do("doctor"), "update": lambda: do("update")})
+
+
+GROUPS = (("Every day", ("open", "add", "forget", "review", "update")),
+          ("Set up", ("setup", "connect", "on", "off", "recall", "doctor", "uninstall")),
+          ("Look after your notes", ("check", "backup", "drill", "import", "rebuild")),
+          ("For scripts and your AI tools", ("read", "where", "mcp", "hook")))
+
+
+class _Main(argparse.ArgumentParser):
+    """The first page of help, with the commands in groups instead of one long list."""
+
+    def format_help(self) -> str:
+        import shutil
+        import textwrap
+
+        from .look import paint
+
+        about = {a.dest: a.help or "" for x in self._actions if isinstance(x, argparse._SubParsersAction) for a in x._choices_actions}
+        columns = min(100, max(50, shutil.get_terminal_size().columns - 1))
+        lines = [paint("Titrate Second Brain", "bold", "brand") + ": notes on your own computer that your AI tools can find again.",
+                 "", "  second-brain            your home screen, or the guided setup the first time",
+                 "  second-brain <command>  one of these; add --help to see its options"]
+        for title, names in GROUPS:
+            lines += ["", paint(title, "bold")]
+            for name in names:
+                first, *rest = textwrap.wrap(about.get(name, ""), columns - 13) or [""]
+                lines += [f"  {name:<10} {first}", *(" " * 13 + line for line in rest)]
+        return "\n".join([*lines, "", "  --version  show the version", ""])
+
+
 class _Version(argparse.Action):
     """Looks the version up only when asked: that takes longer than all the rest of the hook, which starts here too."""
 
@@ -210,12 +294,14 @@ class _Version(argparse.Action):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="second-brain",
-                                     description="Notes on your own computer that your AI tools can find again.")
+    parser = _Main(prog="second-brain")
     parser.add_argument("--version", action=_Version, nargs=0, help="show program's version number and exit")
     sub = parser.add_subparsers(dest="command", metavar="command", parser_class=_Parser)
     setup = sub.add_parser("setup", help="guided setup: connect your AI tools")
     setup.set_defaults(func=cmd_setup)
+    update = sub.add_parser("update", help="update the second brain, however it was installed")
+    update.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    update.set_defaults(func=cmd_update)
     connect = sub.add_parser("connect", help="connect the AI tools found on this machine, without the questions")
     connect.add_argument("--no-hook", dest="hook", action="store_false", help="skip the Claude Code recall hook")
     connect.add_argument("--no-mcp", dest="mcp", action="store_false", help="skip the MCP server")
@@ -223,6 +309,11 @@ def build_parser() -> argparse.ArgumentParser:
     connect.add_argument("--dry-run", action="store_true", help="show what would change and stop")
     connect.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     connect.set_defaults(func=cmd_connect)
+    window = sub.add_parser("open", help="open your notes in a window: read, search, add, change and forget them")
+    window.add_argument("--browser", action="store_true", help="open a normal browser tab instead of a window of its own")
+    window.add_argument("--no-open", action="store_true", help="only print the address")
+    window.add_argument("--port", type=int, metavar="N", help="the port to use (default: 8769, or a free one)")
+    window.set_defaults(func=cmd_open)
     add = sub.add_parser("add", help="save a note, from the words you give or from piped text")
     add.add_argument("text", nargs="*", help="the note; leave it out to read piped text")
     add.add_argument("--file", metavar="PATH", help="save the text of this file")
@@ -327,6 +418,10 @@ def main(argv: list[str] | None = None) -> int:
     _use_utf8()
     # Windows starts a program from the current folder before those on PATH; so do the commands started here, in turn
     os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+    # On Windows second-brain.exe is also an archive on this list. Python would open it to look for packages and keep it open,
+    # and then no update could replace it as long as an AI tool runs `second-brain mcp`.
+    if sys.path and sys.path[0].lower().endswith(".exe"):
+        del sys.path[0]
     parser = build_parser()
     args = _parse(parser, list(sys.argv[1:] if argv is None else argv))
     if isinstance(args, int):
@@ -334,8 +429,10 @@ def main(argv: list[str] | None = None) -> int:
     if not args.command:
         from .wizard import interactive
 
-        if interactive():   # `uvx titrate-second-brain`, or a bare `second-brain`, starts the guided setup
-            return cmd_setup(args)
+        if interactive():   # a bare `second-brain`, or `uvx titrate-second-brain`: the guided setup once, then the home screen
+            from .home import is_set_up
+
+            return cmd_home(parser) if is_set_up() else cmd_setup(args)
         parser.print_help()
         return 0
     return args.func(args)

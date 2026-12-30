@@ -635,7 +635,7 @@ def import_notes(cfg: Config, source: str | Path) -> dict:
 def overview(cfg: Config) -> dict:
     """On or off, recall, note count and index health, for doctor. Opens the index read only; never fails."""
     out = {"enabled": cfg.enabled, "recall": cfg.enabled and cfg.recall, "data_dir": str(cfg.data_dir), "notes": None,
-           "index": "missing"}
+           "index": "missing", "backup": cfg.backup_dir is not None}
     if not cfg.enabled:
         return out
     if warning := exposed(cfg.data_dir):

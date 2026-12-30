@@ -12,7 +12,9 @@ Every command, with its options. Run `second-brain <command> --help` for the sam
 | Command | What it does |
 |---|---|
 | [`second-brain setup`](#second-brain-setup) | guided setup: connect your AI tools |
+| [`second-brain update`](#second-brain-update) | update the second brain, however it was installed |
 | [`second-brain connect`](#second-brain-connect) | connect the AI tools found on this machine, without the questions |
+| [`second-brain open`](#second-brain-open) | open your notes in a window: read, search, add, change and forget them |
 | [`second-brain add`](#second-brain-add) | save a note, from the words you give or from piped text |
 | [`second-brain forget`](#second-brain-forget) | move a note to the trash folder, or put one back |
 | [`second-brain on`](#second-brain-on) | turn the second brain on |
@@ -39,6 +41,18 @@ Guided setup: connect your AI tools.
 second-brain setup [-h]
 ```
 
+## second-brain update
+
+Update the second brain, however it was installed.
+
+```text
+second-brain update [-h] [--yes]
+```
+
+| Option | Meaning |
+|---|---|
+| `--yes` | do not ask for confirmation |
+
 ## second-brain connect
 
 Connect the AI tools found on this machine, without the questions.
@@ -54,6 +68,20 @@ second-brain connect [-h] [--no-hook] [--no-mcp] [--exe EXE] [--dry-run] [--yes]
 | `--exe` | path of the second-brain command (default: found on PATH) |
 | `--dry-run` | show what would change and stop |
 | `--yes` | do not ask for confirmation |
+
+## second-brain open
+
+Open your notes in a window: read, search, add, change and forget them.
+
+```text
+second-brain open [-h] [--browser] [--no-open] [--port N]
+```
+
+| Option | Meaning |
+|---|---|
+| `--browser` | open a normal browser tab instead of a window of its own |
+| `--no-open` | only print the address |
+| `--port` | the port to use (default: 8769, or a free one) |
 
 ## second-brain add
 

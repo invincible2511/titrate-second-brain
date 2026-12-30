@@ -8,8 +8,8 @@ version = "0.1.1"
 description = "A local second brain for Claude Code, Codex, Cursor and any MCP client: your notes as Markdown files on your own computer, found again by your AI tools. No cloud, no account."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
-license-files = ["LICENSE"]
+license = "MIT AND Apache-2.0 AND OFL-1.1"
+license-files = ["LICENSE", "src/second_brain/ui/static/LICENSES.txt"]
 authors = [{ name = "Ajinkya Ashokrao Pawar" }]
 keywords = [
     "ai-agents", "ai-memory", "claude", "claude-code", "codex", "cursor", "knowledge-base", "local-first", "markdown",

@@ -19,7 +19,7 @@ def test_the_version_is_the_package_version(capsys):
 
 def test_no_arguments_outside_a_terminal_shows_the_help(capsys):
     assert cli.main([]) == 0
-    assert "usage: second-brain" in capsys.readouterr().out
+    assert "guided setup" in capsys.readouterr().out
 
 
 def test_it_runs_as_a_module():

@@ -43,6 +43,9 @@ class Asker:
         options = [self.q.Choice(title, value=value) for title, value in choices]
         return self._answer(self.q.select(message, choices=options, default=default))
 
+    def text(self, message: str) -> str:
+        return self._answer(self.q.text(message))
+
     def checkbox(self, message: str, choices: list[tuple[str, str, bool]]) -> list[str]:
         options = [self.q.Choice(title, value=value, checked=checked) for title, value, checked in choices]
         return self._answer(self.q.checkbox(message, choices=options))
