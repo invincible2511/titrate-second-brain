@@ -4,6 +4,8 @@ Notable changes to Titrate Second Brain. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### Added
 
 - `second-brain open` shows your notes in a window: read, search, add, change and forget them, follow links between them, and go back to an earlier version. See [The notes window](https://invincible2511.github.io/titrate-second-brain/guides/notes-window/).
