@@ -25,6 +25,12 @@ Stay on 3.7 until the proxy is replaced.
 
 A small search index sits beside the notes. If you lose it, it is rebuilt from the files.
 
+## See and edit your notes
+
+![The notes window: projects on the left, the list of notes, and an open note with a table and a link to another note](assets/notes-window.png)
+
+`second-brain open` shows every note in a window of its own. Search, add, change or forget one there; what you change is what your AI tools find next. The earlier version is kept, so you can go back.
+
 ## What you can do with it
 
 **Ask in plain words.** Say "remember that we pin Kafka clients to 3.7", and your AI tool saves the note.

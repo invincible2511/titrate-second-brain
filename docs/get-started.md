@@ -74,7 +74,15 @@ second-brain add "Pin Kafka clients to 3.7: 3.8 drops idle connections behind ou
 
 Start a new session and ask something related, such as "can we upgrade the Kafka clients now?". In Claude Code, a short pointer to the note appears by itself when it clearly fits. Any other tool can search your notes when you ask it to.
 
-## 5. Check the result
+## 5. See your notes
+
+```bash
+second-brain open
+```
+
+This opens the [notes window](guides/notes-window.md), where you read, search, add and change notes. `second-brain` on its own shows how things stand and a short menu.
+
+## 6. Check the result
 
 ```bash
 second-brain doctor
@@ -84,6 +92,7 @@ It shows where your notes are, which AI tools are connected and what they cost i
 
 ## Next steps
 
+- [The notes window](guides/notes-window.md)
 - [Save and find notes](guides/save-and-find.md): links, corrections, and forgetting a note
 - [Notes you already have](guides/existing-notes.md), such as an Obsidian vault
 - [Projects and teams](guides/projects-and-teams.md)

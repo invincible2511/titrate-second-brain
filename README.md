@@ -15,10 +15,13 @@ No uv or Python yet? [Get started](https://invincible2511.github.io/titrate-seco
 /plugin install second-brain --marketplace invincible2511/titrate-second-brain
 ```
 
+![The notes window: projects on the left, the list of notes, and an open note](https://raw.githubusercontent.com/invincible2511/titrate-second-brain/main/docs/assets/notes-window.png)
+
 ## Features
 
 - **Memory across sessions**: save a decision, a root cause or a preference once, and find it again in a later session or another AI tool.
 - **Works with your tools**: guided setup connects Claude Code, Claude Desktop, Codex, Cursor, VS Code, Windsurf, Gemini CLI and OpenCode, whichever of them you have.
+- **See and edit your notes**: `second-brain open` shows them in a window: search, add, change, forget. Earlier versions are kept.
 - **Pointers in Claude Code**: when a note clearly fits a request, Claude gets a short pointer to it. When none does, it costs nothing.
 - **Small**: the five memory tools cost about 670 tokens a session.
 - **Quick capture**: `second-brain add "Deploy on Tuesdays"`, or `--file notes.md`.
@@ -32,6 +35,7 @@ No uv or Python yet? [Get started](https://invincible2511.github.io/titrate-seco
 
 ## Learn more
 
+- [The notes window](https://invincible2511.github.io/titrate-second-brain/guides/notes-window/)
 - [Save and find notes](https://invincible2511.github.io/titrate-second-brain/guides/save-and-find/)
 - [How it works](https://invincible2511.github.io/titrate-second-brain/concepts/how-it-works/), [how accurate it is](https://invincible2511.github.io/titrate-second-brain/concepts/accuracy/) and [what it protects](https://invincible2511.github.io/titrate-second-brain/concepts/security/)
 - [How it compares](https://invincible2511.github.io/titrate-second-brain/comparison/), also when you do not need it

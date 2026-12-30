@@ -28,7 +28,13 @@ If a note already says the same in nearly the same words, nothing is saved and y
 
 ## Find it again
 
-Ask your AI tool to look in your notes, or search yourself. The results are JSON, so scripts can use them too:
+Ask your AI tool to look in your notes, or search them in the [notes window](notes-window.md):
+
+```bash
+second-brain open
+```
+
+Scripts can search too, and get JSON:
 
 ```bash
 second-brain read search --q "deploy"
@@ -70,7 +76,7 @@ When an AI tool opens a note, it also gets the list of notes it links to and of 
 
 ## Correct a note
 
-Edit the file in any editor, or ask your AI tool to correct it. The AI cannot change a note, so it writes a new one that replaces the old one. The old file stays, and search leaves it out.
+Change it in the [notes window](notes-window.md) or in any editor, or ask your AI tool to correct it. The AI cannot change a note, so it writes a new one that replaces the old one. The old file stays, and search leaves it out.
 
 ## Forget a note
 
@@ -78,7 +84,7 @@ Edit the file in any editor, or ask your AI tool to correct it. The AI cannot ch
 second-brain forget "deploy on tuesdays"
 ```
 
-Name the note by its title, file name or id. It moves to a trash folder beside your notes, and you can put it back:
+Name the note by its title, file name or id. It moves to a trash folder beside your notes, and you can put it back. The notes window has a button for both.
 
 ```bash
 second-brain forget --list

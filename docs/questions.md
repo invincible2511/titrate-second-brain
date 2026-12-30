@@ -27,7 +27,7 @@ No. Both read the same files. The guided setup finds the notes Titrate keeps and
 
 ## Can I edit notes by hand?
 
-Yes. They are Markdown files, so any editor works. The index picks up your changes.
+Yes. Run `second-brain open` to change them in the [notes window](guides/notes-window.md), or use any editor: they are Markdown files, and the index picks up your changes.
 
 ## Will it fill up my AI tool's context?
 

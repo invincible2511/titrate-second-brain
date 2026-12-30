@@ -4,6 +4,7 @@
 
 - **Memory across sessions**: save a decision, a root cause or a preference once, and find it again in a later session or another AI tool.
 - **Works with your tools**: guided setup connects Claude Code, Claude Desktop, Codex, Cursor, VS Code, Windsurf, Gemini CLI and OpenCode, whichever of them you have.
+- **See and edit your notes**: `second-brain open` shows them in a window: search, add, change, forget. Earlier versions are kept.
 - **Pointers in Claude Code**: when a note clearly fits a request, Claude gets a short pointer to it. When none does, it costs nothing.
 - **Small**: the five memory tools cost about 670 tokens a session.
 - **Quick capture**: `second-brain add "Deploy on Tuesdays"`, or `--file notes.md`.

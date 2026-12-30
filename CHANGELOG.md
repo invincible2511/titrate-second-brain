@@ -4,6 +4,16 @@ Notable changes to Titrate Second Brain. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- `second-brain open` shows your notes in a window: read, search, add, change and forget them, follow links between them, and go back to an earlier version. See [The notes window](https://invincible2511.github.io/titrate-second-brain/guides/notes-window/).
+- `second-brain` on its own opens a home screen once your AI tools are connected: how things stand, and a short menu. See [Get started](https://invincible2511.github.io/titrate-second-brain/get-started/).
+- `second-brain update` updates the program, whether uv, pipx, pip or npm installed it. See [Commands](https://invincible2511.github.io/titrate-second-brain/reference/commands/).
+
+### Changed
+
+- `second-brain --help` lists the commands in groups. In a terminal it uses a few colours, unless `NO_COLOR` is set.
+
 ## [0.1.1] - 2026-12-28
 
 ### Changed
