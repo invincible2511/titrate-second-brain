@@ -363,6 +363,7 @@ def test_the_page_opens_while_the_server_already_answers(live, api, monkeypatch)
 
 
 def test_an_app_window_when_there_is_a_browser_for_it(monkeypatch):
+    monkeypatch.setenv("DISPLAY", ":0")   # elsewhere than on Linux it does not matter
     started, opened = [], []
     monkeypatch.setattr(window.subprocess, "Popen", lambda command, **k: started.append(command))
     monkeypatch.setattr(window.webbrowser, "open", lambda address: opened.append(address) or True)
