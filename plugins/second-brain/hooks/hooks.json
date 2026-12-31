@@ -6,7 +6,7 @@
           {
             "type": "command",
             "command": "uvx",
-            "args": ["--from", "titrate-second-brain==0.1.1", "second-brain", "hook", "claude-code"],
+            "args": ["--from", "titrate-second-brain==0.2.0", "second-brain", "hook", "claude-code"],
             "timeout": 30
           }
         ]

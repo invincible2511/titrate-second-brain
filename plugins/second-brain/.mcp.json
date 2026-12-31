@@ -2,7 +2,7 @@
   "mcpServers": {
     "second-brain": {
       "command": "uvx",
-      "args": ["--from", "titrate-second-brain==0.1.1", "second-brain", "mcp"]
+      "args": ["--from", "titrate-second-brain==0.2.0", "second-brain", "mcp"]
     }
   }
 }
