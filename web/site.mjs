@@ -26,6 +26,7 @@ export default {
 			items: [
 				{ label: 'Connect your AI tools', slug: 'guides/connect-your-tools' },
 				{ label: 'Save and find notes', slug: 'guides/save-and-find' },
+				{ label: 'Search by meaning', slug: 'guides/search-by-meaning' },
 				{ label: 'The notes window', slug: 'guides/notes-window' },
 				{ label: 'Notes you already have', slug: 'guides/existing-notes' },
 				{ label: 'Projects and teams', slug: 'guides/projects-and-teams' },

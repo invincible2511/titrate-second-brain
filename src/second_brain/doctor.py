@@ -101,7 +101,12 @@ def _memory_state(m: dict) -> str:
 
 
 def _recall(m: dict) -> str:
-    return "recall on" if m.get("recall") else f"recall off ({product.COMMAND} recall on)"
+    from . import meaning
+
+    lost = m.get("meaning") and not meaning.ready()
+    return (("recall on" if m.get("recall") else f"recall off ({product.COMMAND} recall on)")
+            + (", search by meaning on" if m.get("meaning") else "")
+            + (f", but its files are missing ({product.COMMAND} meaning on)" if lost else ""))
 
 
 def _team_line(n: dict) -> str:

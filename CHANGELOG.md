@@ -6,6 +6,7 @@ Notable changes to Titrate Second Brain. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Search by meaning, if you want it: `second-brain meaning on` downloads a small language model that runs on your computer and finds notes that share no words with the question. In our test the right note is in the top three for 98 of 100 questions instead of 95, and for half of the questions that share no words with their note instead of none. See [Search by meaning](https://invincible2511.github.io/titrate-second-brain/guides/search-by-meaning/).
 - The second brain has an entry in the official [MCP Registry](https://registry.modelcontextprotocol.io/), where AI tools look for MCP servers.
 
 ### Changed

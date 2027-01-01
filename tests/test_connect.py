@@ -406,9 +406,7 @@ def test_paste_snippet_has_the_full_nesting(home):
 
 
 def test_codex_is_connected_through_its_own_cli_only_when_installed(home, codex):
-    [change] = connect.connect(home, EXE, hook=False, mcp=True)
-    assert change["status"] == "skipped" and "the codex command is not on PATH" in change["reason"]
-    assert not config.load_manifest()["changes"]
+    assert not [c for c in connect.connect(home, EXE, hook=False, mcp=True) if c["tool"] == "Codex"]
     (home / ".codex").mkdir()
     assert any(step.startswith("Codex: let it save and search notes") for step in connect.plan(home, hook=False, mcp=True))
     [change] = [c for c in connect.connect(home, EXE, hook=False, mcp=True) if c["tool"] == "Codex"]

@@ -44,9 +44,20 @@ class Memory:
 
     def search(self, query: str, project_dir: str | None = None, limit: int = 10, type: str | None = None,
                include_superseded: bool = False, namespaces: list[str] | None = None) -> dict:
-        """Keyword search (BM25) over notes in the current project and global. `namespaces` adds others on purpose."""
+        """Keyword search (BM25) over notes in the current project and global, and by meaning when that is on.
+        `namespaces` adds others on purpose."""
         vis = self._scope(project_dir, namespaces)
-        return {"namespaces": vis, "results": self.store.search(query, vis, limit, type, include_superseded)}
+        return {"namespaces": vis, "results": self._search(query, vis, limit, type, include_superseded)}
+
+    def _search(self, query: str, namespaces: list[str], limit: int, type: str | None = None, include_superseded: bool = False,
+                with_modified: bool = False) -> list[dict]:
+        hits = self.store.search(query, namespaces, limit, type, include_superseded, with_modified)
+        if not self.cfg.meaning:
+            return hits
+        from . import meaning
+
+        hits = meaning.search(self.store, query, namespaces, max(1, min(int(limit), 50)), type, include_superseded, hits)
+        return hits if with_modified else [{k: v for k, v in hit.items() if k != "modified"} for hit in hits]
 
     def get(self, id: str, project_dir: str | None = None, namespaces: list[str] | None = None) -> dict:
         """Full text of one note by the id a search or recent call returned. LookupError when it is not visible."""
@@ -94,7 +105,7 @@ class Memory:
     def browse(self, namespaces: list[str], words: str = "", limit: int = 50, offset: int = 0) -> dict:
         """The notes there, newest first, or those with these words, best first."""
         if words:
-            return {"items": self.store.search(words, namespaces, limit, with_modified=True), "more": False}
+            return {"items": self._search(words, namespaces, limit, with_modified=True), "more": False}
         found = self.store.list(namespaces, None, limit, offset)
         return {"items": found["items"], "more": found["has_more"]}
 
@@ -637,7 +648,7 @@ def import_notes(cfg: Config, source: str | Path) -> dict:
 
 def overview(cfg: Config) -> dict:
     """On or off, recall, note count and index health, for doctor. Opens the index read only; never fails."""
-    out = {"enabled": cfg.enabled, "recall": cfg.enabled and cfg.recall, "data_dir": str(cfg.data_dir), "notes": None,
+    out = {"enabled": cfg.enabled, "recall": cfg.enabled and cfg.recall, "meaning": cfg.enabled and cfg.meaning, "data_dir": str(cfg.data_dir), "notes": None,
            "index": "missing", "backup": cfg.backup_dir is not None}
     if not cfg.enabled:
         return out

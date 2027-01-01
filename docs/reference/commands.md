@@ -20,6 +20,7 @@ Every command, with its options. Run `second-brain <command> --help` for the sam
 | [`second-brain on`](#second-brain-on) | turn the second brain on |
 | [`second-brain off`](#second-brain-off) | turn it off; your notes stay where they are |
 | [`second-brain recall`](#second-brain-recall) | turn note pointers in the Claude Code hook on or off (on by default) |
+| [`second-brain meaning`](#second-brain-meaning) | also find notes that share no words with the question (off by default, a download) |
 | [`second-brain where`](#second-brain-where) | the namespace a folder's notes belong to |
 | [`second-brain check`](#second-brain-check) | integrity check, note counts and free space |
 | [`second-brain rebuild`](#second-brain-rebuild) | recreate the index from the notes (no server may be running) |
@@ -145,6 +146,19 @@ second-brain recall [-h] {on,off}
 | Option | Meaning |
 |---|---|
 | `state` | on or off |
+
+## second-brain meaning
+
+Also find notes that share no words with the question (off by default, a download).
+
+```text
+second-brain meaning [-h] [--yes] {on,off}
+```
+
+| Option | Meaning |
+|---|---|
+| `state` | on or off |
+| `--yes` | download without asking |
 
 ## second-brain where
 

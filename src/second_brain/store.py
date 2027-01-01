@@ -656,6 +656,31 @@ class Store:
                     return hits
             return []
 
+    def candidates(self, namespaces: list[str] | None, type_: str | None = None, include_superseded: bool = False) -> list[tuple]:
+        """(rowid, digest of the file, hit without a snippet) of every note a search there may give; None is everywhere."""
+        with self._mu:
+            hidden = (lambda *a: False) if include_superseded or namespaces is None else hidden_rule(self.db, namespaces)
+            sql = ("SELECT rowid, sha, id, ns, title, type, date, stem, mtime_ns FROM notes WHERE 1"
+                   + (f" AND ns IN ({in_list(namespaces)})" if namespaces is not None else "")
+                   + (" AND COALESCE(type, '') = ?" if type_ is not None else ""))
+            return [(rowid, sha, {"id": nid, "namespace": ns, "title": short_title(title), "type": typ, "date": date, "modified": _iso_ns(mtime_ns)})
+                    for rowid, sha, nid, ns, title, typ, date, stem, mtime_ns in
+                    self.db.execute(sql, [*(namespaces or ()), *([type_] if type_ is not None else [])])
+                    if not hidden(nid, ns, stem, title)]
+
+    def text(self, rowid: int, most: int) -> str:
+        """Title, description and body of an indexed note."""
+        with self._mu:
+            row = self.db.execute("SELECT title, description, substr(body, 1, ?) FROM notes_fts WHERE rowid = ?", (most, rowid)).fetchone()
+        return "\n".join(part for part in row or () if part)
+
+    def opening(self, rowid: int) -> str:
+        """What a note is about, for a hit that no word stands out in: its description, or its first words."""
+        with self._mu:
+            row = self.db.execute("SELECT description, substr(body, 1, 400) FROM notes_fts WHERE rowid = ?", (rowid,)).fetchone() or ("", "")
+        words = (row[0] or row[1]).split()
+        return " ".join(words[:16]) + (" ..." if len(words) > 16 else "")
+
     def get(self, nid: str, namespaces: list[str], max_chars: int | None = None, with_modified: bool = False) -> dict:
         self._safe_refresh()
         with self._mu:

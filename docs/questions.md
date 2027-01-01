@@ -11,7 +11,7 @@ Yes. It is open source under the MIT licence, with no paid version and no accoun
 
 ## Do my notes leave my computer?
 
-The second brain itself sends nothing anywhere. When your AI tool opens a note, the note's text becomes part of your conversation, so it goes to that tool's AI provider like anything else you type there.
+The second brain itself sends nothing anywhere, also with [search by meaning](guides/search-by-meaning.md) on, whose model runs on your computer. When your AI tool opens a note, the note's text becomes part of your conversation, so it goes to that tool's AI provider like anything else you type there.
 
 ## Which AI tools can use it?
 

@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HOME = Path.home()
 NOTE, WORD = "The weekly report for Maria is due on Friday at noon", "Maria"
 REQUEST = "When is the weekly report for Maria due?"
+FAR, FAR_REQUEST = "The automobile gets winter tyres in November", "changing car wheels for snow"   # no word in common
 failures: list[str] = []
 folders: list[str] = []   # of --installed, in front of PATH
 
@@ -232,7 +233,13 @@ def main() -> int:
     server = (json.loads(cursor.read_text(encoding="utf-8")) if cursor.exists() else {}).get("mcpServers", {}).get("second-brain")
     check(server, "Cursor is connected")
     if server:
-        check({"memory_search", "memory_get", "memory_write"} <= mcp_tools([server["command"], *server["args"]]), "Cursor gets the MCP tools")
+        command = [server["command"], *server["args"]]
+        check({"memory_search", "memory_get", "memory_write"} <= {tool["name"] for tool in ask_server(command, "tools/list")["tools"]}, "Cursor gets the MCP tools")
+        if args.package:
+            talk(f'second-brain add "{FAR}"')
+            check("Search by meaning is on for 2 notes" in talk("second-brain meaning on --yes", limit=240), "second-brain meaning on downloads the model and reads the notes")
+            found = ask_server(command, "tools/call", name="memory_search", arguments={"query": FAR_REQUEST})
+            check("automobile" in json.dumps(found), "an AI tool finds a note by its meaning")
 
     if not args.package and not folders:
         said = talk("second-brain update --yes", limit=120)
@@ -251,7 +258,8 @@ def main() -> int:
     return bool(failures)
 
 
-def mcp_tools(argv: list[str]) -> set[str]:
+def ask_server(argv: list[str], method: str, **params: object) -> dict:
+    """One request to an MCP server, as an AI tool makes it."""
     process = subprocess.Popen(argv, env=clean_env(), cwd=HOME, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
     import threading
 
@@ -265,8 +273,8 @@ def mcp_tools(argv: list[str]) -> set[str]:
         send(id=1, method="initialize", params={"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "first-run", "version": "1"}})
         process.stdout.readline()
         send(method="notifications/initialized")
-        send(id=2, method="tools/list")
-        return {tool["name"] for tool in json.loads(process.stdout.readline() or "{}").get("result", {}).get("tools", [])}
+        send(id=2, method=method, params=params)
+        return json.loads(process.stdout.readline() or "{}").get("result") or {"tools": []}
     finally:
         watchdog.cancel()
         process.kill()

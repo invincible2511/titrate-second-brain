@@ -13,7 +13,7 @@ The second brain works without any settings. To change something, edit `second-b
 | macOS | `~/Library/Application Support/second-brain/second-brain.toml` |
 | Linux | `~/.config/second-brain/second-brain.toml` (or `$XDG_CONFIG_HOME/second-brain/second-brain.toml`) |
 
-`second-brain on`, `off` and `recall` change their one line for you and keep everything else, comments included.
+`second-brain on`, `off`, `recall` and `meaning` change their one line for you and keep everything else, comments included.
 
 ```toml
 [memory]
@@ -34,6 +34,7 @@ exclude = ["**/drafts/**", "**/backup-*/**"]
 |---|---|---|
 | `enabled` | `true` | Whether the second brain is on. |
 | `recall` | `true` | Whether the Claude Code hook points to notes that clearly match a prompt; see [Pointers in Claude Code](../guides/save-and-find.md#pointers-in-claude-code). |
+| `meaning` | `false` | Whether searches also look for notes near in meaning. Turn it on with `second-brain meaning on`, which downloads what it needs; see [Search by meaning](../guides/search-by-meaning.md). |
 | `fade_days` | `180` | A note whose file has not changed for this long and that was never opened (with `memory_get` or `second-brain read get`) ranks a little lower in search and recall, once usage has been measured that long too. It is never hidden or changed; a strong match still comes first. `0` turns fading off; see [Keeping memory useful](../guides/review-and-back-up.md). |
 | `data_dir` | `memory` next to `second-brain.toml` | Where `notes/` and the search index (`index.db`) live. Use a local disk: SQLite fails on network shares and is fragile on `/mnt/c` from WSL. |
 | `backup_dir` | none | Where `second-brain backup` copies every note and a snapshot of the index. It must already exist; the second brain never creates it. |

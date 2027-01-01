@@ -6,6 +6,8 @@ home point there too, so this machine's notes are never read or changed.
 
     python tools/eval_memory.py
     python tools/eval_memory.py --json
+    python tools/eval_memory.py --queries far.yml  # questions that share no words with their note
+    python tools/eval_memory.py --meaning FOLDER   # with search by meaning; its download is put there once, and used again
 
 Recall goes through the Claude Code hook as it runs, each prompt in a fresh session:
   precision  share of pointers shown that were expected (over all 150 prompts)
@@ -43,8 +45,8 @@ POINTER = re.compile(r"^\[memory\] (\S+): ")
 USER_VARS = ("APPDATA", "XDG_CONFIG_HOME", "LOCALAPPDATA", "XDG_CACHE_HOME", "HOME", "USERPROFILE")
 
 
-def load_queries(folder: Path) -> list[dict]:
-    data = yaml.safe_load((folder / "queries.yml").read_text(encoding="utf-8"))
+def load_queries(folder: Path, name: str = "queries.yml") -> list[dict]:
+    data = yaml.safe_load((folder / name).read_text(encoding="utf-8"))
     return [{"prompt": str(e["prompt"]), "expect": [str(s) for s in e.get("expect") or []]} for e in data]
 
 
@@ -87,7 +89,7 @@ def hook_with_budget(budget: float):
         hooks.RECALL_SECONDS = saved
 
 
-def build_store(base: Path, notes: Path):
+def build_store(base: Path, notes: Path, meaning: bool = False):
     """Memory on, recall on (the default), every note of the set in the global namespace, index built."""
     from second_brain import settings
     from second_brain.api import Memory
@@ -95,7 +97,7 @@ def build_store(base: Path, notes: Path):
 
     data = base / "data"
     settings_path().parent.mkdir(parents=True, exist_ok=True)
-    settings_path().write_text(f"[memory]\nenabled = true\ndata_dir = '{data}'\nmin_free_gb = 0\nwarn_free_gb = 0\n",
+    settings_path().write_text(f"[memory]\nenabled = true\nmeaning = {str(meaning).lower()}\ndata_dir = '{data}'\nmin_free_gb = 0\nwarn_free_gb = 0\n",
                                encoding="utf-8")
     cfg = settings.load()
     folder = cfg.write_dir(settings.GLOBAL)
@@ -178,13 +180,18 @@ def score_search(rows: list[dict]) -> dict:
             "queries": len(rows), "misses": misses}
 
 
-def evaluate(folder: Path = SET, budget: float = BUDGET_SECONDS) -> dict:
-    queries = load_queries(folder)
+def evaluate(folder: Path = SET, budget: float = BUDGET_SECONDS, download: Path | None = None, name: str = "queries.yml") -> dict:
+    if download:
+        from second_brain import meaning
+
+        meaning.folder = lambda: download   # kept out of the throwaway cache
+        meaning.install(print)
+    queries = load_queries(folder, name)
     started = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="second-brain-eval-", ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
         with isolated(base):
-            cfg, indexed = build_store(base, folder / "notes")
+            cfg, indexed = build_store(base, folder / "notes", bool(download))
             # the session's folder, under the (temporary) home, where the walk up for a .git stops: so no
             # repository above the temporary folder can change the project, and only global notes apply
             work = base / "home" / "work"
@@ -199,12 +206,14 @@ def evaluate(folder: Path = SET, budget: float = BUDGET_SECONDS) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--set", type=Path, default=SET, help="folder with notes/ and queries.yml")
+    parser.add_argument("--queries", default="queries.yml", metavar="FILE", help="another file of questions in that folder")
     parser.add_argument("--budget", type=float, default=BUDGET_SECONDS,
                         help="hook recall budget in seconds (the hook itself uses 0.5)")
+    parser.add_argument("--meaning", type=Path, metavar="FOLDER", help="search by meaning too, with its download in this folder")
     parser.add_argument("--json", action="store_true", help="print the full result as JSON")
     parser.add_argument("--worst", type=int, default=10, help="how many wrong pointers and misses to list")
     args = parser.parse_args(argv)
-    result = evaluate(args.set, args.budget)
+    result = evaluate(args.set, args.budget, args.meaning and args.meaning.resolve(), args.queries)
     if args.json:
         print(json.dumps(result, indent=2))
         return 0

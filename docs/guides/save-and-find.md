@@ -41,7 +41,7 @@ second-brain read search --q "deploy"
 second-brain read list --limit 20
 ```
 
-Search looks for words as they are written: "deploying" does not find "deploy". A note with a one-line `description` ranks a little higher, because it was written to be found.
+Search looks for words as they are written: "deploying" does not find "deploy". A note with a one-line `description` ranks a little higher, because it was written to be found. To find notes that say the same in other words, turn on [search by meaning](search-by-meaning.md).
 
 ## Pointers in Claude Code
 

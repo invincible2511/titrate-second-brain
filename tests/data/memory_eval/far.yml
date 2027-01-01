@@ -1,0 +1,123 @@
+# 60 questions that share no words with the note they ask for, as a check of search by meaning.
+# Written from the notes by language models told to avoid every word in them. The way that both kinds of search take turns was
+# chosen on these, so the blind questions in queries.yml stay the proof.
+- prompt: "When a call fails, what keys should the reply object contain?"
+  expect: [api-error-response-format]
+- prompt: "How many calls do we normally permit, and what happens once a caller exceeds that?"
+  expect: [api-rate-limit-headers]
+- prompt: "What kind of auto-incrementing number identifies each row, and how should it appear in web addresses?"
+  expect: [bigint-serial-primary-keys]
+- prompt: "What starts a code shipment these days, and who gives the green light before it reaches users?"
+  expect: [deploy-via-github-actions]
+- prompt: "Why were our automated build steps sometimes unable to reach the download server, and what was the cure?"
+  expect: [flaky-dns-in-ci-runner]
+- prompt: "Why did our automated checks occasionally clash when choosing a socket number, and what was the remedy?"
+  expect: [flaky-port-already-in-use]
+- prompt: "Why did we keep plain routes for outside users instead of the query language?"
+  expect: [graphql-vs-rest-decision]
+- prompt: "How come users receive duplicate notices when the hour repeats, and what stops that?"
+  expect: [incident-cron-ran-twice]
+- prompt: "What should the shop finder display the next time the location vendor cannot respond, and what step should responders take?"
+  expect: [incident-third-party-maps-outage]
+- prompt: "What should I share with the teammate who takes over after my duty period?"
+  expect: [oncall-handoff-checklist]
+- prompt: "What parts should our no-blame account of a serious failure contain, and what deadline applies?"
+  expect: [postmortem-template]
+- prompt: "When refreshing a topic stream, what approach fits your taste, and which upload flag should stay off limits?"
+  expect: [pref-git-rebase-not-merge]
+- prompt: "What command-line extras do I prefer for everyday coding checks, and which one is only for the whole set?"
+  expect: [pref-pytest-flags]
+- prompt: "Which traffic should hit the secondary server, and how stale should analytics data get before anyone worries?"
+  expect: [read-replica-lag-reporting]
+- prompt: "How quickly does a serious flaw in an outside library receive a remedy, and how do routine upgrades arrive?"
+  expect: [sec-dependency-update-cadence]
+- prompt: "After someone accidentally puts a password into version control, what must we handle ahead of everything else?"
+  expect: [sec-secrets-in-git-history]
+- prompt: "Why could a reader's browser execute hostile code from a reply, and how was it blocked?"
+  expect: [sec-xss-markdown-comments]
+- prompt: "What conditions does a work item need to satisfy for us to count it as finished?"
+  expect: [team-definition-of-done]
+- prompt: "What sign-off count does a proposal carry, and does that differ for the payment and sign-in systems?"
+  expect: [team-pr-approvals-required]
+- prompt: "How should we record moments in history, and what kind fits an annual milestone?"
+  expect: [timestamps-always-utc]
+- prompt: "How do I put search shortcuts on huge collections separately from the all-or-nothing bundle, clearing broken remnants?"
+  expect: [add-index-concurrently]
+- prompt: "For our outside-facing services, where do we put the release number so callers choose it by address?"
+  expect: [api-versioning-url-prefix]
+- prompt: "How come my email checker keeps getting blamed for trouble from an earlier checker still going quietly?"
+  expect: [flaky-async-not-awaited]
+- prompt: "How come my saved expected outputs look mismatched across computers, with dots and commas flipped?"
+  expect: [flaky-snapshot-locale]
+- prompt: "Once putting a new field plus a lookup helper together froze purchasing, what precautions apply nowadays?"
+  expect: [incident-postgres-lock-migration]
+- prompt: "How do I move our store to a fresh successor twin while changes stream across, including counters and add-ons?"
+  expect: [postgres-major-upgrade-runbook]
+- prompt: "How do I make my machine and the remote builder agree on the flavour for every coding folder?"
+  expect: [pref-node-version-manager]
+- prompt: "How do I stop random pages riding on visitors' saved sign-ins, while keeping our test copies working?"
+  expect: [sec-cors-wildcard-credentials]
+- prompt: "How do I keep trust papers for locked pages self-refreshing, with a heads-up weeks ahead of trouble?"
+  expect: [sec-tls-cert-renewal-automation]
+- prompt: "Who handles urgent alerts this stretch, who's backup, and how do I trade turns with a mate properly?"
+  expect: [team-on-call-rotation-weekly]
+- prompt: "How should keys in our data payloads be spelled, and which side adjusts?"
+  expect: [api-naming-snake-case-json]
+- prompt: "How do we push the payments component live, and what triggers a revert?"
+  expect: [deploy-billing-service-production]
+- prompt: "Why did our routine check crash near the close of various calendar cycles, and what solved the problem?"
+  expect: [flaky-month-end-date-test]
+- prompt: "Why did our landing screen stall for a quarter hour when we wiped the fast store, and what changed?"
+  expect: [incident-cache-stampede-homepage]
+- prompt: "What must happen prior to handing our phone program to vetters, and where can their sign-in credentials be found?"
+  expect: [mobile-app-store-release-checklist]
+- prompt: "What style should my helper use when responding to requests, particularly substantial ones?"
+  expect: [pref-explain-before-code]
+- prompt: "What are the steps for sidelining a check that breaks unpredictably, and who settles its fate later?"
+  expect: [quarantine-flaky-tests-policy]
+- prompt: "How can we slow down persistent sign-in tries without blocking genuine customers, and what hides whether an address exists?"
+  expect: [sec-rate-limit-login]
+- prompt: "What urgency goes with every defect tier, and who sorts fresh ones on which days?"
+  expect: [team-bug-triage-labels]
+- prompt: "What share of a cycle gets reserved for housekeeping, and who selects which chores to tackle?"
+  expect: [team-tech-debt-friday]
+- prompt: "What should we reply when something isn't there or isn't theirs, so we don't give anything away?"
+  expect: [api-http-status-codes-cheatsheet]
+- prompt: "How long do we trial a tiny preview before deciding whether to keep or kill it?"
+  expect: [canary-deploy-search-service]
+- prompt: "Why do our usual checks sometimes vanish silently, and what tweaks keep the heavier ones alive?"
+  expect: [flaky-memory-ci-oom]
+- prompt: "How can I patch a live version right away and leave out stuff nobody's seen yet?"
+  expect: [hotfix-branch-process]
+- prompt: "Why did our live website talk to a fake money area and incorrect storage, and how can we prevent another?"
+  expect: [incident-wrong-env-config-deploy]
+- prompt: "How do I get the usual supporting stuff going on my laptop while the main thing stays outside?"
+  expect: [pref-docker-compose-local-dev]
+- prompt: "What upper limit should a single submission stay within so another person can comfortably read it all through?"
+  expect: [pref-small-pull-requests]
+- prompt: "How should we store people's sign-in secrets, and what settings make it tough but not sluggish?"
+  expect: [sec-password-hashing-argon2]
+- prompt: "When does our practice copy get emptied and refilled to square one, and can I trigger that myself?"
+  expect: [staging-environment-reset]
+- prompt: "What do we do fortnightly for three quarters of an hour, beginning quietly alone then picking subjects to talk about?"
+  expect: [team-retro-format]
+- prompt: "How should outside systems write a moment down to thousandths?"
+  expect: [api-timestamps-iso8601]
+- prompt: "What distinctive marker should a packaged copy carry instead of just the newest option?"
+  expect: [docker-image-tagging-scheme]
+- prompt: "How can my checks occasionally find nothing shortly following fresh entries for lookup?"
+  expect: [flaky-search-index-refresh]
+- prompt: "How can we stop visitors sticking to previous machines for ages upon flipping a pointer?"
+  expect: [incident-dns-ttl-migration]
+- prompt: "Why does my purchases screen feel sluggish for huge clients while related details arrive separately?"
+  expect: [orm-n-plus-one-orders-list]
+- prompt: "What uniform short phrases can I memorize so all projects respond identically to familiar requests?"
+  expect: [pref-make-targets]
+- prompt: "Can I undo payments to an earlier edition in daytime trouble instead of patching ahead?"
+  expect: [rollback-billing-service-deploy]
+- prompt: "Why might typing inside a summary box let strangers glimpse private records belonging to different customers?"
+  expect: [sec-sql-injection-report-filter]
+- prompt: "What sizing numbers can our group assign to tasks before a giant job needs cutting apart?"
+  expect: [team-estimation-story-points]
+- prompt: "Why did my high-volume history collection swell in storage despite regular purging of stale entries?"
+  expect: [vacuum-bloat-events-table]

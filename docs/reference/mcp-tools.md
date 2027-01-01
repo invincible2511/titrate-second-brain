@@ -27,7 +27,7 @@ The note text itself is returned exactly as stored.
 
 ## memory_search
 
-Keyword search over the notes, best match first. Notes with a one-line `description` rank a little higher.
+Keyword search over the notes, best match first, and also [by meaning](../guides/search-by-meaning.md) when that is on. Notes with a one-line `description` rank a little higher.
 
 | Argument | Type | Default | Meaning |
 |---|---|---|---|

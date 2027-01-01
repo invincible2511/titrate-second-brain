@@ -276,7 +276,7 @@ def cmd_home(parser: argparse.ArgumentParser) -> int:
 
 
 GROUPS = (("Every day", ("open", "add", "forget", "review", "update")),
-          ("Set up", ("setup", "connect", "on", "off", "recall", "doctor", "uninstall")),
+          ("Set up", ("setup", "connect", "on", "off", "recall", "meaning", "doctor", "uninstall")),
           ("Look after your notes", ("check", "backup", "drill", "import", "rebuild")),
           ("For scripts and your AI tools", ("read", "where", "mcp", "hook")))
 
@@ -352,6 +352,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("off", help="turn it off; your notes stay where they are")
     recall = sub.add_parser("recall", help="turn note pointers in the Claude Code hook on or off (on by default)")
     recall.add_argument("state", choices=["on", "off"], help="on or off")
+    meaning = sub.add_parser("meaning", help="also find notes that share no words with the question (off by default, a download)")
+    meaning.add_argument("state", choices=["on", "off"], help="on or off")
+    meaning.add_argument("--yes", action="store_true", help="download without asking")
     where = sub.add_parser("where", help="the namespace a folder's notes belong to")
     where.add_argument("dir", nargs="?", default=".", help="the folder (default: this one)")
     sub.add_parser("check", help="integrity check, note counts and free space")

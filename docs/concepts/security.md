@@ -57,7 +57,7 @@ Elsewhere:
 ### What is never stored
 
 - Your prompts, search queries or anything else you type. The hook and the usage counts keep note ids and times only.
-- Anything about you or your machine sent elsewhere: there is no account, no telemetry and no call to a server.
+- Anything about you or your machine sent elsewhere: there is no account, no telemetry and no call to a server. Only what you ask for is downloaded: an update, and the model for [search by meaning](../guides/search-by-meaning.md), which runs here.
 
 What is stored is whatever you or your AI tools write into a note, exactly as written. Do not let an AI tool save secrets, such as passwords or keys, in a note.
 

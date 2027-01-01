@@ -10,6 +10,7 @@ import argparse
 import contextlib
 import json
 import os
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -49,6 +50,10 @@ def run(args: argparse.Namespace) -> int:
         return turn(action == "on")
     if action == "recall":
         return recall(args.state == "on")
+    if action == "meaning":
+        from .cli import _ask_yes
+
+        return meaning(args.state == "on", lambda: args.yes or _ask_yes("Download it now?"))
     if action == "read":
         return read(args)
     try:
@@ -251,21 +256,24 @@ def turn(on: bool) -> int:
     return 0
 
 
-def recall(on: bool) -> int:
-    """Note pointers in the Claude Code hook, changing only the recall line like turn does with enabled."""
+def _switch(key: str, on: bool, default: bool) -> dict:
+    """Change only this line of the settings, and return the [memory] table as it was."""
     path = settings_path()
+    memory = load_settings(strict=True).get("memory", {})
+    if not isinstance(memory, dict):
+        raise ValueError("memory must be a table: [memory]")
+    if memory.get(key, default) is not on:
+        text = path.read_bytes().decode("utf-8") if path.exists() else None
+        new = set_flag(text, "memory", key, on)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(path, new, newline="")
+    return memory
+
+
+def recall(on: bool) -> int:
+    """Note pointers in the Claude Code hook."""
     try:
-        memory = load_settings(strict=True).get("memory", {})
-        if not isinstance(memory, dict):
-            raise ValueError("memory must be a table: [memory]")
-        if memory.get("recall", True) is not on:
-            text = path.read_bytes().decode("utf-8") if path.exists() else None
-            try:
-                new = set_flag(text, "memory", "recall", on)
-            except ValueError as exc:
-                return _fail(f"{path}: {exc}", 2)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            write_atomic(path, new, newline="")
+        memory = _switch("recall", on, True)
     except (SettingsError, ValueError, OSError) as exc:
         return _fail(_bad_settings(exc), 2)
     if not on:
@@ -275,6 +283,49 @@ def recall(on: bool) -> int:
         print(f"Recall is on; it starts when memory does: {product.COMMAND} on")
     else:
         print("Recall is on: the Claude Code hook points to at most 3 notes that clearly match a prompt.")
+    return 0
+
+
+def meaning(on: bool, agree) -> int:
+    """agree: asks the person whether to download."""
+    from . import meaning as by_meaning
+    from .look import mark, say
+
+    try:
+        if not on:
+            _switch("meaning", False, False)
+            gone = by_meaning.remove()
+            say("Search by meaning is off. Searches look for words again, as before.")
+            if not gone:
+                say("Some of its files are still in use. Close your AI tools and run this again to delete them too.")
+            return 0
+        cfg = _config()
+        if not by_meaning.ready():
+            say("Search by meaning also finds notes that share no words with your question. It works best with notes in English.")
+            say("A small language model does this on your computer, so your notes and questions stay here.")
+            say(f"It is a download of {by_meaning.DOWNLOAD} from PyPI and Hugging Face, and takes 175 MB on disk and 150 MB of memory while you search.")
+            if not agree():
+                print("Nothing changed.")
+                return 1
+            by_meaning.install(say)
+        try:
+            store = Store(cfg)
+            store.refresh(force=True)
+        except LockedError:   # a running server keeps the index up to date
+            store = Store(cfg, take_lock=False)
+        try:
+            count = by_meaning.read_all(store, lambda done, all_: print(f"\rReading your notes: {done} of {all_}", end="", flush=True) if sys.stdout.isatty() else None)
+        finally:
+            store.close()
+        _switch("meaning", True, False)
+    except MemoryOff as exc:
+        return _fail(str(exc))
+    except (SettingsError, ValueError) as exc:
+        return _fail(_bad_settings(exc), 2)
+    except (OSError, RuntimeError, sqlite3.Error) as exc:
+        return _fail(f"search by meaning is not on: {exc}")
+    print("\r" + " " * 50 + "\r" if sys.stdout.isatty() else "", end="")
+    say(f"{mark('good')} Search by meaning is on for {count} note{'s' * (count != 1)}. Restart your AI tools.")
     return 0
 
 

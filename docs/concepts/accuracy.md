@@ -38,11 +38,20 @@ No replaced note was ever pointed to; prompts that name the old approach got the
 - Recall reads only a note's title, description and tags, and needs two prompt words there (three for a long prompt), one of them rare among the notes. Prompts that say the same thing in other words get no pointer, and words are matched as written, without stemming: "are we still doing bigserial ids" does not find "New tables use UUIDv7 primary keys", and "a float column for the price" does not find a note about prices and floating point. A note's description and tags are the place to add the words people use.
 - Wrong pointers cluster in the API conventions topic, where many notes share words such as api, json, error and version.
 
+## Search by meaning
+
+With [search by meaning](../guides/search-by-meaning.md) on, `memory_search` puts an expected note in the top 3 for 98 of the 100 prompts instead of 95, with a mean reciprocal rank of 0.944 instead of 0.901. Pointers in Claude Code do not use it, so their figures stay the same.
+
+Those prompts share words with their notes, as most questions do. So there is a second file, `far.yml`, with 60 questions that share none, written by language models told to avoid every word of the note. The word search finds 0% of these notes in its top 3, and search by meaning 50%. How the two kinds of search take turns was chosen on these 60, so their figure is a little flattering; the 100 blind prompts were not used for any choice.
+
+We set the bar before the trial: at least 2 points more on the blind prompts and 15 on the others, with no worse ranking. Smaller models of 30 and 125 MB missed it.
+
 ## Rerun the numbers
 
 ```bash
 python tools/eval_memory.py           # the report, with wrong pointers and search misses
 python tools/eval_memory.py --json    # every figure and every miss
+python tools/eval_memory.py --meaning some-folder --queries far.yml   # search by meaning; its download goes to that folder
 python -m pytest -q tests/test_memory_eval.py   # the regression guard
 ```
 
