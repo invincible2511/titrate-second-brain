@@ -29,7 +29,8 @@ jobs:
           cache-dependency-path: requirements-dev.txt
       - run: pip install -r requirements-dev.txt -e .
       - name: Tests, including the hidden character and home path check
-        run: python -m pytest -q tests
+        # a test that hangs ends the run and shows where it was
+        run: python -m pytest -q -o faulthandler_timeout=120 -o faulthandler_exit_on_timeout=true tests
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install the wheel in a clean environment and use it
         run: |

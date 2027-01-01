@@ -33,7 +33,8 @@ def _posix_key() -> str:
     fd = sys.stdin.fileno()
     before = termios.tcgetattr(fd)
     try:
-        tty.setcbreak(fd, termios.TCSADRAIN)   # the usual way would throw away keys that were pressed meanwhile
+        # at once: the usual way throws away keys that were pressed meanwhile, and macOS can wait for ever for the screen
+        tty.setcbreak(fd, termios.TCSANOW)
         c = os.read(fd, 1)
         if c == b"\x1b" and select.select([fd], [], [], 0.05)[0]:
             rest = os.read(fd, 1)
@@ -45,7 +46,7 @@ def _posix_key() -> str:
             if len(c) >= 4:
                 break
     finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, before)
+        termios.tcsetattr(fd, termios.TCSANOW, before)
     if not c:
         raise KeyboardInterrupt   # the terminal is gone
     return _named(c.decode("utf-8", "ignore"))
