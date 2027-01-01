@@ -2,6 +2,8 @@
 
 # Titrate Second Brain
 
+<!-- mcp-name: io.github.invincible2511/titrate-second-brain -->
+
 **A local second brain for Claude Code, Codex and other AI agents.** Your notes stay on your computer as plain Markdown files, and your AI tools can search, read and add to them through MCP. No cloud, no account, no telemetry.
 
 ```bash
@@ -23,7 +25,7 @@ No uv or Python yet? [Get started](https://invincible2511.github.io/titrate-seco
 - **Works with your tools**: guided setup connects Claude Code, Claude Desktop, Codex, Cursor, VS Code, Windsurf, Gemini CLI and OpenCode, whichever of them you have.
 - **See and edit your notes**: `second-brain open` shows them in a window: search, add, change, forget. Earlier versions are kept.
 - **Pointers in Claude Code**: when a note clearly fits a request, Claude gets a short pointer to it. When none does, it costs nothing.
-- **Small**: the five memory tools cost about 670 tokens a session.
+- **Small**: the five memory tools cost about 650 tokens a session.
 - **Quick capture**: `second-brain add "Deploy on Tuesdays"`, or `--file notes.md`.
 - **Links**: write `[[another note]]`, and opening a note lists what it links to and what links to it.
 - **No second copies**: when a note already says the same, you are told which one.

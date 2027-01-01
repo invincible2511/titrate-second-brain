@@ -1,12 +1,12 @@
 """Set the version files and the npm package page for a release, so none of them is edited by hand.
 
-    python tools/release.py start 0.2.0   # after a release: pyproject 0.2.0.dev0, npm/package.json 0.2.0
+    python tools/release.py start 0.2.0   # after a release: pyproject 0.2.0.dev0, npm/package.json and server.json 0.2.0
     python tools/release.py cut           # before tagging: pyproject 0.2.0, CHANGELOG dated, npm README rebuilt
     python tools/release.py check         # the versions agree and the npm README is current (a test runs this)
     python tools/release.py readme        # rebuild npm/README.md after editing README.md
 
 The npm README is built from the main README's opening line and Features list, which PyPI shows, so the two package
-pages cannot drift apart. tests/test_release.py fails if npm/README.md is out of date: run `cut` or `readme`.
+pages cannot drift apart. server.json is the entry in the official MCP Registry, which the release workflow sends. tests/test_release.py fails if npm/README.md is out of date: run `cut` or `readme`.
 """
 
 from __future__ import annotations
@@ -73,14 +73,22 @@ def npm_version() -> str:
 
 
 def _version_texts(python: str, npm: str) -> dict[str, str]:
-    """pyproject.toml and npm/package.json with the new versions, each parsed back to be sure the right line moved."""
+    """pyproject.toml, npm/package.json and server.json with the new versions, each parsed back to be sure the right line moved."""
     pyproject = re.sub(r'^(version = ")[^"]+(")', rf"\g<1>{python}\g<2>", _read("pyproject.toml"), count=1, flags=re.M)
     package = re.sub(r'^(  "version": ")[^"]+(")', rf"\g<1>{npm}\g<2>", _read("npm/package.json"), count=1, flags=re.M)
     if tomllib.loads(pyproject)["project"]["version"] != python:
         raise ValueError("could not set the version in pyproject.toml")
     if json.loads(package)["version"] != npm:
         raise ValueError("could not set the version in npm/package.json")
-    return {"pyproject.toml": pyproject, "npm/package.json": package}
+    server = re.sub(r'^( +"version": ")[^"]+(")', rf"\g<1>{npm}\g<2>", _read("server.json"), flags=re.M)
+    if _server_versions(server) != {npm}:
+        raise ValueError("could not set the versions in server.json")
+    return {"pyproject.toml": pyproject, "npm/package.json": package, "server.json": server}
+
+
+def _server_versions(text: str) -> set[str]:
+    data = json.loads(text)
+    return {data["version"], *(package["version"] for package in data["packages"])}
 
 
 def npm_readme() -> str:
@@ -94,11 +102,15 @@ def npm_readme() -> str:
 
 
 def problems() -> list[str]:
-    """What is out of step: the two versions, or the npm README."""
+    """What is out of step: the versions, the npm README, or the name that proves to the MCP Registry whose package it is."""
     found = []
     base = re.sub(r"\.dev\d+$", "", version())
     if npm_version() != base:
         found.append(f"npm/package.json has {npm_version()}, pyproject.toml has {version()}")
+    if _server_versions(_read("server.json")) != {base}:
+        found.append(f"server.json does not have {base} everywhere")
+    if f"<!-- mcp-name: {json.loads(_read('server.json'))['name']} -->" not in _read("README.md"):
+        found.append("README.md does not name the server of server.json")
     if _read("npm/README.md") != npm_readme():
         found.append("npm/README.md is out of date with README.md")
     return found

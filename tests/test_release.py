@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import release  # noqa: E402
 
-FILES = ["pyproject.toml", "npm/package.json", "CHANGELOG.md", "README.md", "npm/README.md"]
+FILES = ["pyproject.toml", "npm/package.json", "server.json", "CHANGELOG.md", "README.md", "npm/README.md"]
 NOTES = "### Added\n\n- A thing. See [the page](https://example.org/).\n\n"
 
 
@@ -110,6 +110,15 @@ def test_the_npm_page_follows_the_readme(repo):
                                     encoding="utf-8")
     assert "npm/README.md is out of date with README.md" in release.problems()
     assert "- **New**: a feature." in release.npm_readme()
+
+
+def test_the_registry_entry_has_the_version_and_the_name_in_the_readme(repo):
+    set_state(repo, "8.1.0.dev0", "8.1.0")
+    assert release._server_versions((repo / "server.json").read_text(encoding="utf-8")) == {"8.1.0"}
+    (repo / "README.md").write_text((repo / "README.md").read_text(encoding="utf-8").replace("mcp-name: ", "name: "), encoding="utf-8")
+    (repo / "server.json").write_text((repo / "server.json").read_text(encoding="utf-8").replace("8.1.0", "8.0.0", 1), encoding="utf-8")
+    found = release.problems()
+    assert "server.json does not have 8.1.0 everywhere" in found and "README.md does not name the server of server.json" in found
 
 
 def test_check_and_bad_arguments(repo, capsys):
