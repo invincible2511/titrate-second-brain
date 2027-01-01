@@ -664,7 +664,8 @@ def uninstall(delete_data: bool, delete_notes: bool = False) -> list[str]:
         report.append(f"{change.get('tool')} ({'recall hook' if change.get('kind') == 'hook' else 'MCP server'}): {outcome}")
         if outcome not in DONE:
             left.append(change)
-    shutil.rmtree(cache_dir(), ignore_errors=True)
+    if cache_dir().exists() and _remove_tree(cache_dir()) and cache_dir().exists():
+        report.append(f"Some files in {display_path(cache_dir())} are still in use. Close your AI tools, then delete that folder")
     if left:
         config.save_manifest({"changes": left})
         report.append(f"Could not remove {len(left)} of {len(report)} connections; see the reason above, then run uninstall again")

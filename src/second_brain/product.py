@@ -5,6 +5,7 @@ Read them when they are needed (product.COMMAND), never import the value.
 
 NAME = "second-brain"             # in front of messages, and the MCP server's name
 TITLE = "Titrate Second Brain"
+PACKAGE = "titrate-second-brain"
 COMMAND = "second-brain"          # what a memory command starts with, as in `second-brain check`
 SERVE = "second-brain mcp"        # what starts the MCP server
 FOLDER = "second-brain"           # the settings and cache folders

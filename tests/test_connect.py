@@ -147,6 +147,12 @@ def test_uninstall_can_delete_everything(home):
     assert not config.config_dir().exists()
 
 
+def test_uninstall_says_when_files_in_use_stay_behind(home, monkeypatch):
+    connect.cache_dir().mkdir(parents=True)
+    monkeypatch.setattr(connect, "_remove_tree", lambda folder: [str(folder / "onnxruntime.dll")])
+    assert any("are still in use. Close your AI tools, then delete that folder" in line for line in connect.uninstall(delete_data=False))
+
+
 def test_cli_connect_needs_a_lasting_command(home, capsys):
     (home / ".claude").mkdir()
     assert cli.main(["connect", "--yes"]) == 2

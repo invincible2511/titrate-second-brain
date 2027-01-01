@@ -40,11 +40,11 @@ No replaced note was ever pointed to; prompts that name the old approach got the
 
 ## Search by meaning
 
-With [search by meaning](../guides/search-by-meaning.md) on, `memory_search` puts an expected note in the top 3 for 98 of the 100 prompts instead of 95, with a mean reciprocal rank of 0.944 instead of 0.901. Pointers in Claude Code do not use it, so their figures stay the same.
+With [search by meaning](../guides/search-by-meaning.md) on, `memory_search` puts an expected note in the top 3 for 98 of the 100 prompts instead of 95, with a mean reciprocal rank of 0.949 instead of 0.901. Pointers in Claude Code do not use it, so their figures stay the same.
 
 Those prompts share words with their notes, as most questions do. So there is a second file, `far.yml`, with 60 questions that share none, written by language models told to avoid every word of the note. The word search finds 0% of these notes in its top 3, and search by meaning 50%. How the two kinds of search take turns was chosen on these 60, so their figure is a little flattering; the 100 blind prompts were not used for any choice.
 
-We set the bar before the trial: at least 2 points more on the blind prompts and 15 on the others, with no worse ranking. Smaller models of 30 and 125 MB missed it.
+We set the bar before the trial: at least 2 points more on the blind prompts and 15 on the others, with no worse ranking. Smaller models of 30 and 125 MB missed it. Notes below a fixed nearness are left out; that line was drawn with the 60 questions and 30 more that no note answers, again not with the blind prompts.
 
 ## Rerun the numbers
 

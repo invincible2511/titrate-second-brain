@@ -668,17 +668,32 @@ class Store:
                     self.db.execute(sql, [*(namespaces or ()), *([type_] if type_ is not None else [])])
                     if not hidden(nid, ns, stem, title)]
 
-    def text(self, rowid: int, most: int) -> str:
-        """Title, description and body of an indexed note."""
+    def digests(self) -> set[str]:
         with self._mu:
-            row = self.db.execute("SELECT title, description, substr(body, 1, ?) FROM notes_fts WHERE rowid = ?", (most, rowid)).fetchone()
-        return "\n".join(part for part in row or () if part)
+            return {sha for sha, in self.db.execute("SELECT sha FROM notes")}
 
-    def opening(self, rowid: int) -> str:
-        """What a note is about, for a hit that no word stands out in: its description, or its first words."""
+    def has_every_word(self, nid: str, query: str) -> bool:
         with self._mu:
-            row = self.db.execute("SELECT description, substr(body, 1, 400) FROM notes_fts WHERE rowid = ?", (rowid,)).fetchone() or ("", "")
-        words = (row[0] or row[1]).split()
+            return bool(self.db.execute("SELECT 1 FROM notes_fts JOIN notes n ON n.rowid = notes_fts.rowid WHERE notes_fts MATCH ? AND n.id = ?",
+                                        (fts_query(query, "and"), nid)).fetchone())
+
+    def _indexed(self, columns: str, rowid: int, sha: str) -> tuple | None:
+        """Columns of a note that candidates() gave. None when it has gone since: its row may hold another note by now."""
+        with self._mu:
+            return self.db.execute(f"SELECT {columns} FROM notes_fts f JOIN notes n ON n.rowid = f.rowid WHERE f.rowid = ? AND n.sha = ?",
+                                   (rowid, sha)).fetchone()
+
+    def text(self, rowid: int, sha: str, most: int) -> str | None:
+        """Title, description and body of a note."""
+        row = self._indexed(f"f.title, f.description, substr(f.body, 1, {int(most)})", rowid, sha)
+        return row and "\n".join(part for part in row if part)
+
+    def opening(self, rowid: int, sha: str) -> str | None:
+        """What a note is about, for a hit that no word stands out in: its description, or its first words."""
+        row = self._indexed("f.description, substr(f.body, 1, 400)", rowid, sha)
+        if row is None:
+            return None
+        words = (row[0] or row[1] or "").split()
         return " ".join(words[:16]) + (" ..." if len(words) > 16 else "")
 
     def get(self, nid: str, namespaces: list[str], max_chars: int | None = None, with_modified: bool = False) -> dict:

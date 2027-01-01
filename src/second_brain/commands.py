@@ -300,19 +300,23 @@ def meaning(on: bool, agree) -> int:
                 say("Some of its files are still in use. Close your AI tools and run this again to delete them too.")
             return 0
         cfg = _config()
+        if why := by_meaning.unfit():
+            return _fail(f"search by meaning is not on: {why}")
         if not by_meaning.ready():
             say("Search by meaning also finds notes that share no words with your question. It works best with notes in English.")
             say("A small language model does this on your computer, so your notes and questions stay here.")
-            say(f"It is a download of {by_meaning.DOWNLOAD} from PyPI and Hugging Face, and takes 175 MB on disk and 150 MB of memory while you search.")
+            say(f"It is a download of {by_meaning.DOWNLOAD} from PyPI and Hugging Face, and takes 160 MB on disk and 150 MB of memory while you search.")
             if not agree():
                 print("Nothing changed.")
                 return 1
-            by_meaning.install(say)
-        try:
+        by_meaning.install(say)
+        with contextlib.suppress(LockedError):   # a running server keeps the index up to date
             store = Store(cfg)
-            store.refresh(force=True)
-        except LockedError:   # a running server keeps the index up to date
-            store = Store(cfg, take_lock=False)
+            try:
+                store.refresh(force=True)
+            finally:
+                store.close()
+        store = Store(cfg, take_lock=False)   # reading takes a while, and AI tools may want to save a note meanwhile
         try:
             count = by_meaning.read_all(store, lambda done, all_: print(f"\rReading your notes: {done} of {all_}", end="", flush=True) if sys.stdout.isatty() else None)
         finally:

@@ -43,6 +43,7 @@ Elsewhere:
 
 - **Backups**, only if you set `backup_dir`: a copy of every note under `notes/`, a `MANIFEST.json` naming each source folder, and index snapshots under `snapshots/`. A snapshot is a copy of `index.db`, so it holds the full text of every note too.
 - **The seen cache**, in the second brain's cache folder (`%LOCALAPPDATA%\second-brain\Cache`, `~/Library/Caches/second-brain` or `~/.cache/second-brain`): one small file per Claude Code session, named by a hash of the session id. It holds the note ids the hook has already shown, with times, and is deleted after seven days. While the notes window is open, `notes-ui.json` in the same folder holds its port and key, so that a second `second-brain open` finds it. A personal note's id ends with its file name, which for a note the second brain wrote is made from its title.
+- **Search by meaning**, only if you turn it on: the folder `meaning` in the same cache folder holds the downloaded program and model, and one `notes-<hash>.db` with a row of numbers for each note, made from its text. No text is in it, but someone who can read the file could guess at some of a note's content. The numbers of a note you changed or forgot are deleted at the next search.
 - **Folders you configure**: `sources` and `write_dir` under `[memory.projects.<name>]` hold notes wherever you put them.
 - **Team notes** live in their repository, not in the data folder.
 

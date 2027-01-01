@@ -237,7 +237,12 @@ def main() -> int:
         check({"memory_search", "memory_get", "memory_write"} <= {tool["name"] for tool in ask_server(command, "tools/list")["tools"]}, "Cursor gets the MCP tools")
         if args.package:
             talk(f'second-brain add "{FAR}"')
-            check("Search by meaning is on for 2 notes" in talk("second-brain meaning on --yes", limit=240), "second-brain meaning on downloads the model and reads the notes")
+            said = talk("second-brain meaning on --yes", limit=240)
+            if "needs Python 3.11 to" in said:   # the program runs on a newer Python: do what it says, with the package under test
+                newest = said.split("--python ")[1].split()[0]
+                talk(f'uv tool install --python {newest} --force "{args.package}"', limit=240)
+                said = talk("second-brain meaning on --yes", limit=240)
+            check("Search by meaning is on for 2 notes" in said, "second-brain meaning on downloads the model and reads the notes")
             found = ask_server(command, "tools/call", name="memory_search", arguments={"query": FAR_REQUEST})
             check("automobile" in json.dumps(found), "an AI tool finds a note by its meaning")
 

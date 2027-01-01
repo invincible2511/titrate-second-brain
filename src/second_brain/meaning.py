@@ -17,23 +17,24 @@ import subprocess
 import sys
 import tempfile
 import threading
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from pathlib import Path
 
 from . import product
-from .files import cache_dir, which
+from .files import cache_dir, move, which
 
 # bge-small-en-v1.5 (MIT) in the form that the ONNX runtime reads, at one revision, each file checked against its digest
 SOURCE = "https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-Q/resolve/aa8f8b060edb00e03bfdd08813a2949946c8ba55/"
 FILES = {"model_optimized.onnx": "51f1bd0addd6e859e42c2c8021a5e5461385bb676a649f4b269aa445449f2431",
-         "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"}
-# without the packages they name, which only serve to train or download models
-PACKAGES = ("onnxruntime==1.32.0", "tokenizers==0.23.3", "numpy>=2.2,<3")
-DOWNLOAD = "about 115 MB"
+         "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"}   # gitleaks:allow, a public digest
+PACKAGES = Path(__file__).with_name("meaning.txt")   # without what these name, which only serves to train or download models
+NEWEST_PYTHON = (3, 14)   # that they are made for
+DOWNLOAD = "about 105 MB"
 IDLE = 600        # seconds without a search until the model leaves memory, about 150 MB
 AT_ONCE = 8
 NOW = 24          # notes read during a search; more of them are read in the background
 MOST_TEXT = 4000  # characters of a note; the model takes in about this much
+NEAR = 0.56       # anything less near is no answer; chosen on questions of our own, not on the blind set of the accuracy check
 
 _lock = threading.RLock()
 _model = None
@@ -46,18 +47,32 @@ def folder() -> Path:
     return cache_dir() / "meaning"
 
 
-def _packages() -> Path:
-    return folder() / f"{sys.implementation.cache_tag}-{platform.machine().lower()}"   # they fit one Python only
+def _packages() -> Path | None:
+    """The folder of the packages that fit this Python and this version of the program."""
+    with contextlib.suppress(OSError):
+        wanted, name = _record().read_text(encoding="utf-8").split()
+        if wanted == _digest(PACKAGES) and (folder() / name).is_dir():
+            return folder() / name
+    return None
+
+
+def _record() -> Path:
+    return folder() / f"{sys.implementation.cache_tag}-{platform.machine().lower()}.txt"
+
+
+def _digest(path: Path) -> str:
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def ready() -> bool:
-    return (_packages() / "onnxruntime").is_dir() and all((folder() / name).is_file() for name in FILES)
+    return _packages() is not None and all((folder() / name).is_file() for name in FILES)
 
 
 class Model:
     def __init__(self) -> None:
-        if str(_packages()) not in sys.path:
-            sys.path.append(str(_packages()))   # last, so that it never stands in front of anything
+        if str(packages := _packages()) not in sys.path:
+            sys.path.append(str(packages))   # last, so that it never stands in front of anything
         import numpy
         import onnxruntime
         from tokenizers import Tokenizer
@@ -105,13 +120,27 @@ def _vectors_file(data_dir: Path) -> Path:
 @contextlib.contextmanager
 def _vectors(data_dir: Path):
     """What the model made of each note, by the digest of the note's file: a changed note is simply a new one."""
-    db = sqlite3.connect(_vectors_file(data_dir), timeout=10)
+    path = _vectors_file(data_dir)
+    os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))
+    db = sqlite3.connect(path, timeout=10)
     try:
+        db.execute("PRAGMA secure_delete = ON")   # something of a text can be guessed from its vector
         db.execute("CREATE TABLE IF NOT EXISTS vectors(sha TEXT PRIMARY KEY, vector BLOB NOT NULL)")
         with db:
             yield db
     finally:
         db.close()
+
+
+def _mended(data_dir: Path, work: Callable):
+    """work(), once more with a new file of vectors when the old one turns out to be damaged."""
+    try:
+        return work()
+    except sqlite3.DatabaseError as exc:
+        if type(exc) is not sqlite3.DatabaseError:   # the kinds below it are about a busy file or a full disk
+            raise
+        _vectors_file(data_dir).unlink(missing_ok=True)
+        return work()
 
 
 def _read(data_dir: Path, texts: list[tuple[str, str]], progress: Callable[[int], None] = lambda done: None) -> None:
@@ -143,22 +172,30 @@ def _read_later(data_dir: Path, texts: list[tuple[str, str]]) -> None:
     threading.Thread(target=work, name="meaning-read", daemon=True).start()
 
 
-def _missing(data_dir: Path, shas: Iterable[str]) -> list[str]:
-    with _vectors(data_dir) as db:
-        known = {sha for sha, in db.execute("SELECT sha FROM vectors")}
-    return [sha for sha in dict.fromkeys(shas) if sha not in known]
+def _known(store) -> dict[str, bytes]:
+    """What is kept about the notes, without those that are gone."""
+    there = store.digests()
+    with _vectors(store.cfg.data_dir) as db:
+        known = dict(db.execute("SELECT sha, vector FROM vectors"))
+        if there and (gone := known.keys() - there):
+            db.executemany("DELETE FROM vectors WHERE sha = ?", [(sha,) for sha in gone])
+    return known
+
+
+def _texts(store, rows: list[tuple], known: dict) -> list[tuple[str, str]]:
+    left = {sha: rowid for rowid, sha, _ in rows if sha not in known}
+    return [(sha, text) for sha, rowid in left.items() if (text := store.text(rowid, sha, MOST_TEXT)) is not None]
 
 
 def read_all(store, progress: Callable[[int, int], None] = lambda done, all_: None) -> int:
     """Read every note the model has not read yet, and forget those that are gone. Returns how many notes there are."""
-    data_dir, rows = store.cfg.data_dir, store.candidates(None)
-    by_sha = {sha: rowid for rowid, sha, _ in rows}
-    with _vectors(data_dir) as db:
-        gone = [(sha,) for sha, in db.execute("SELECT sha FROM vectors") if sha not in by_sha]
-        db.executemany("DELETE FROM vectors WHERE sha = ?", gone)
-    left = _missing(data_dir, by_sha)
-    _read(data_dir, [(sha, store.text(by_sha[sha], MOST_TEXT)) for sha in left], lambda done: progress(done, len(left)))
-    return len(rows)
+    def work() -> int:
+        rows = store.candidates(None)
+        left = _texts(store, rows, _known(store))
+        _read(store.cfg.data_dir, left, lambda done: progress(done, len(left)))
+        return len(rows)
+
+    return _mended(store.cfg.data_dir, work)
 
 
 def nearest(store, query: str, namespaces: list[str], limit: int, type_: str | None, include_superseded: bool) -> list[dict]:
@@ -166,38 +203,41 @@ def nearest(store, query: str, namespaces: list[str], limit: int, type_: str | N
     rows = store.candidates(namespaces, type_, include_superseded)
     if not rows or not query.strip():
         return []
-    data_dir, by_sha = store.cfg.data_dir, {sha: rowid for rowid, sha, _ in rows}
-    left = [(sha, store.text(by_sha[sha], MOST_TEXT)) for sha in _missing(data_dir, by_sha)]
-    _read(data_dir, left[:NOW])
-    if left[NOW:]:
-        _read_later(data_dir, left[NOW:])
-    with _vectors(data_dir) as db:
-        known = dict(db.execute("SELECT sha, vector FROM vectors"))
+    data_dir = store.cfg.data_dir
+    left = _texts(store, rows, known := _known(store))
+    if left:
+        _read(data_dir, left[:NOW])
+        if left[NOW:]:
+            _read_later(data_dir, left[NOW:])
+        known = _known(store)
     rows = [row for row in rows if row[1] in known]
     if not rows:
         return []
     with _lock:
         model = _loaded()
         asked = model.vectors([query[:MOST_TEXT]])[0]
-    table = model.np.frombuffer(b"".join(known[sha] for _, sha, _ in rows), dtype=model.np.float32).reshape(len(rows), -1)
-    best = model.np.argsort(-(table @ asked), kind="stable")[:limit]
-    return [{**rows[i][2], "snippet": store.opening(rows[i][0])} for i in best]
+    near = model.np.frombuffer(b"".join(known[sha] for _, sha, _ in rows), dtype=model.np.float32).reshape(len(rows), -1) @ asked
+    best = [rows[i] for i in model.np.argsort(-near, kind="stable")[:limit] if near[i] >= NEAR]
+    found = [{**hit, "snippet": store.opening(rowid, sha)} for rowid, sha, hit in best]
+    return [hit for hit in found if hit["snippet"] is not None]   # None: the note went away during the search
 
 
 def search(store, query: str, namespaces: list[str], limit: int, type_: str | None, include_superseded: bool, by_words: list[dict]) -> list[dict]:
-    """Both kinds of search in turn, the nearest in meaning first. Words alone when this kind cannot run."""
+    """Both kinds of search in turn: a note with every word of the query, else the nearest in meaning, comes first. Words alone
+    when this kind cannot run."""
     if not ready():
         _report(f"its files are missing; get them again with: {product.COMMAND} meaning on")
         return by_words
     try:
-        near = nearest(store, query, namespaces, limit, type_, include_superseded)
+        near = _mended(store.cfg.data_dir, lambda: nearest(store, query, namespaces, limit, type_, include_superseded))
     except Exception as exc:
         _report(exc)
         return by_words
+    first, second = (by_words, near) if by_words and store.has_every_word(by_words[0]["id"], query) else (near, by_words)
     found: dict[str, dict] = {}
     words = {hit["id"]: hit for hit in by_words}   # its snippet shows the words that fit
     for i in range(limit):
-        for hit in (*near[i:i + 1], *by_words[i:i + 1]):
+        for hit in (*first[i:i + 1], *second[i:i + 1]):
             found.setdefault(hit["id"], words.get(hit["id"], hit))
     return list(found.values())[:limit]
 
@@ -213,32 +253,60 @@ def _report(problem) -> None:
 
 # --- turning it on and off ------------------------------------------------------------------
 
+def unfit() -> str:
+    """Why this computer cannot have it, or an empty string."""
+    mine = ".".join(map(str, sys.version_info[:2]))
+    if sys.version_info[:2] > NEWEST_PYTHON:
+        newest = ".".join(map(str, NEWEST_PYTHON))
+        return (f"it needs Python 3.11 to {newest}, and this program runs on Python {mine}. Close your AI tools, run this and try again: "
+                f"uv tool install --python {newest} --force {product.PACKAGE}")
+    if sys.platform == "darwin" and platform.machine() == "x86_64":
+        return "it needs a Mac with an Apple chip, and this one has an Intel processor"
+    return ""
+
+
 def install(out: Callable[[str], None]) -> None:
-    """Download what is missing. Raises OSError or RuntimeError with words for the user."""
+    """Download what is missing or damaged, and try it. Raises OSError or RuntimeError with words for the user."""
     folder().mkdir(mode=0o700, parents=True, exist_ok=True)
-    if not (_packages() / "onnxruntime").is_dir():
+    if _packages() is None:
         out("Downloading the program parts from PyPI...")
         _install_packages()
     for name, digest in FILES.items():
-        if not (folder() / name).is_file():
+        path = folder() / name
+        if not path.is_file() or _digest(path) != digest:
             out(f"Downloading {name} from Hugging Face...")
-            _download(SOURCE + name, folder() / name, digest)
+            _download(SOURCE + name, path, digest)
+    try:
+        with _lock:
+            _loaded().vectors(["hello"])
+    except Exception as exc:
+        hint = ("; if Microsoft's Visual C++ runtime is missing here, install it from https://aka.ms/vs/17/release/vc_redist.x64.exe and try again"
+                if sys.platform == "win32" and isinstance(exc, ImportError) else "")
+        raise RuntimeError(f"the language model does not start on this computer ({type(exc).__name__}: {exc}){hint}") from exc
 
 
 def _install_packages() -> None:
+    """Into a new folder each time: Windows does not let go of a library that an AI tool has loaded."""
     uv = which("uv")
-    tool = [uv, "pip", "install", "--quiet", "--python", sys.executable] if uv else [sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check"]
+    tool = [uv, "pip", "install", "--quiet", "--python", sys.executable] if uv else [sys.executable, "-P", "-m", "pip", "install", "--quiet", "--disable-pip-version-check"]
+    old = [path for path in folder().glob("packages-*") if path.is_dir()]
     target = Path(tempfile.mkdtemp(prefix="packages-", dir=folder()))
     try:
-        done = subprocess.run([*tool, "--target", str(target), "--no-deps", "--only-binary", ":all:", *PACKAGES],
-                              capture_output=True, encoding="utf-8", errors="replace", env={k: v for k, v in os.environ.items() if k != "PIP_USER"})
+        # from our own folder, so that no file of the project that someone stands in has a say
+        done = subprocess.run([*tool, "--target", str(target), "--no-deps", "--only-binary", ":all:", "--require-hashes", "-r", str(PACKAGES)],
+                              cwd=target, capture_output=True, encoding="utf-8", errors="replace", env={k: v for k, v in os.environ.items() if k != "PIP_USER"})
         if done.returncode:
             why = (done.stderr or done.stdout).strip().splitlines()
             raise RuntimeError("the program parts could not be installed on this computer" + (f": {' '.join(why)[-400:]}" if why else ""))
-        shutil.rmtree(_packages(), ignore_errors=True)
-        os.replace(target, _packages())
-    finally:
+        part = _record().with_suffix(".part")
+        part.write_text(f"{_digest(PACKAGES)} {target.name}\n", encoding="utf-8")
+        move(part, _record())
+    except BaseException:
         shutil.rmtree(target, ignore_errors=True)
+        raise
+    for path in old:
+        if not any(path.name in record.read_text(encoding="utf-8") for record in folder().glob("*.txt")):   # another Python may use it
+            shutil.rmtree(path, ignore_errors=True)
 
 
 def _download(address: str, path: Path, digest: str) -> None:
@@ -254,7 +322,7 @@ def _download(address: str, path: Path, digest: str) -> None:
                 f.write(piece)
         if sha.hexdigest() != digest:
             raise RuntimeError(f"{path.name} did not arrive as expected, so it is not used; try again later")
-        os.replace(part, path)
+        move(part, path)
     finally:
         part.unlink(missing_ok=True)
 
@@ -262,5 +330,7 @@ def _download(address: str, path: Path, digest: str) -> None:
 def remove() -> bool:
     """Delete the download and everything made with it. False when something is still in use."""
     _drop()
+    for record in folder().glob("*.txt"):   # first, so that what may be left is not taken for a whole download
+        record.unlink(missing_ok=True)
     shutil.rmtree(folder(), ignore_errors=True)
     return not folder().exists()
