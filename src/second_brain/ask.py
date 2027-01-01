@@ -5,7 +5,9 @@ Small on purpose: the libraries for this take longer to load than everything els
 
 from __future__ import annotations
 
+import contextlib
 import os
+import re
 import shutil
 import sys
 
@@ -31,10 +33,13 @@ def _posix_key() -> str:
     fd = sys.stdin.fileno()
     before = termios.tcgetattr(fd)
     try:
-        tty.setcbreak(fd)
+        tty.setcbreak(fd, termios.TCSADRAIN)   # the usual way would throw away keys that were pressed meanwhile
         c = os.read(fd, 1)
         if c == b"\x1b" and select.select([fd], [], [], 0.05)[0]:
-            return {b"A": UP, b"B": DOWN}.get(os.read(fd, 8)[1:2], "")
+            rest = os.read(fd, 1)
+            while rest in (b"[", b"O") or rest.isdigit() or rest == b";":   # up to the letter that ends it, no further
+                rest = os.read(fd, 1)
+            return {b"A": UP, b"B": DOWN}.get(rest, "")
         while c and c[0] >= 0xC0 and select.select([fd], [], [], 0.05)[0]:   # the rest of a letter such as é
             c += os.read(fd, 1)
             if len(c) >= 4:
@@ -57,8 +62,9 @@ def key() -> str:
 
 
 def _typed(prompt: str) -> str:
+    print(prompt, end="", flush=True)   # not through input(), which would count the colours as part of the line
     try:
-        return input(prompt).strip()
+        return input().strip()
     except EOFError:
         raise KeyboardInterrupt from None
 
@@ -73,7 +79,10 @@ class Asker:
                 return default if not said else said[0] == "y"
 
     def text(self, message: str) -> str:
-        return _typed(f"{paint(message, 'bold')} ")
+        print(paint(message, "bold"))
+        with contextlib.suppress(ImportError):   # with it, arrow keys move in the line; Windows does that by itself
+            import readline  # noqa: F401
+        return re.sub(r"\x1b\[[0-9;]*[A-Za-z~]|[\x00-\x1f\x7f]", "", _typed("> ")).strip()
 
     def select(self, message: str, choices: list[tuple[str, str]], default: str | None = None) -> str:
         at = next((i for i, (_, value) in enumerate(choices) if value == default), 0)

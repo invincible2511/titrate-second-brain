@@ -35,6 +35,7 @@ HOOK_ARGS = ["hook", "claude-code"]
 HOOK_TIMEOUT = 10   # seconds; the hook answers in well under one
 DONE = {"removed", "nothing to remove", "file is gone"}
 WORKS = ("added", "already there")
+ONCE = ", so it cannot save or search notes yet. Once it is, run: second-brain setup"
 
 
 def app_config_dir(home: Path) -> Path:
@@ -312,7 +313,7 @@ def claude_mcp(action: str, state: Path, exe: str = "") -> dict:
         return {**record, "status": "nothing to remove"}
     claude = which("claude")
     if not claude:   # a removal stays on record, so an uninstall from a shell that has the command can finish it
-        return {**record, "status": "skipped", "reason": "the claude command is not on PATH"}
+        return {**record, "status": "skipped", "reason": "the claude command is not on PATH" + (ONCE if action == "add" else "")}
     if action == "add":
         if entry is not None and not _is_our_entry(entry):
             return {**record, "status": "skipped", "reason": f"already has a different entry named {NAME}; left as it is"}
@@ -351,7 +352,7 @@ def codex_mcp(action: str, path: Path, exe: str = "") -> dict:
         if action == "remove" and not _is_our_entry((_codex_servers(path) or {}).get(NAME)):
             return {**record, "status": "nothing to remove"}
         # Kept on record, so a later uninstall from a shell where codex is on PATH can still remove the entry.
-        return {**record, "status": "skipped", "reason": "the codex command is not on PATH"}
+        return {**record, "status": "skipped", "reason": "the codex command is not on PATH" + (ONCE if action == "add" else "")}
     servers = _codex_servers(path)
     if servers is None:
         return {**record, "status": "skipped", "reason": f"{path} is not valid TOML; fix it and try again"}
@@ -433,13 +434,13 @@ def plan(home: Path, hook: bool, mcp: bool) -> list[str]:
     """What connect would do, in plain words, without changing anything."""
     steps = []
     if hook and uses_claude_hook(home):
-        steps.append(f"Claude Code: add the recall hook to {claude_dir(home) / 'settings.json'}")
+        steps.append(f"Claude Code: point it to a note when one fits (a hook in {claude_dir(home) / 'settings.json'})")
     if mcp:
         if _uses_claude_mcp(home):
-            steps.append(f"Claude Code: add the {NAME} MCP server (claude mcp add --scope user)")
+            steps.append("Claude Code: let it save and search notes (claude mcp add --scope user)")
         if _uses_codex_mcp(home):
-            steps.append(f"Codex: add the {NAME} MCP server to {codex_dir(home) / 'config.toml'} (codex mcp add)")
-        steps += [f"{t['tool']}: add the {NAME} MCP server to {t['file']}"
+            steps.append(f"Codex: let it save and search notes (codex mcp add, in {codex_dir(home) / 'config.toml'})")
+        steps += [f"{t['tool']}: let it save and search notes (MCP server in {t['file']})"
                   for t in mcp_targets(home, NAME) if t["folder"].exists()]
     return steps
 
@@ -467,9 +468,9 @@ def connect(home: Path, exe: str, hook: bool, mcp: bool) -> list[dict]:
     if hook and uses_claude_hook(home):
         steps.append(("Claude Code", lambda: add_claude_hook(home, exe)))
     if mcp:
-        if _uses_claude_mcp(home):
+        if uses_claude_hook(home):   # without its command this says so, and so does the next one
             steps.append(("Claude Code", lambda: claude_mcp("add", claude_state(home), exe)))
-        if _uses_codex_mcp(home):
+        if codex_dir(home).exists():
             steps.append(("Codex", lambda: codex_mcp("add", codex_dir(home) / "config.toml", exe)))
         steps += [(t["tool"], lambda t=t: add_json_mcp(t)) for t in mcp_targets(home, exe) if t["folder"].exists()]
     return _apply(steps)
@@ -507,7 +508,7 @@ def report_lines(changes: list[dict]) -> list[str]:
         kind = {"hook": "recall hook", "error": "error"}.get(change["kind"], "MCP server")
         lines.append(f"{change['tool']} ({kind}): {change['status']}" + (f", {change['reason']}" if change.get("reason") else ""))
         if change.get("paste"):
-            lines.append(f"  Add this to {change['file']} yourself: {change['paste']}")
+            lines += [f"  Add this to {change['file']} yourself:", f"    {change['paste']}"]
     return lines
 
 

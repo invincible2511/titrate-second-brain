@@ -68,7 +68,7 @@ def test_connect_adds_hook_and_mcp_only_for_installed_tools(home):
     statuses = {(c["tool"], c["kind"]): c["status"] for c in changes}
     assert statuses[("Claude Code", "hook")] == "added"
     assert statuses[("Cursor", "mcp")] == "added"
-    assert ("Claude Code", "mcp-cli") not in statuses                 # no claude command on PATH here
+    assert statuses[("Claude Code", "mcp-cli")] == "skipped"                 # no claude command on PATH here
     assert not (home / ".gemini").exists()                             # tools that are not installed stay untouched
     hook = our_hooks(read(home / ".claude" / "settings.json"))
     assert hook == [{"type": "command", "command": EXE, "args": ["hook", "claude-code"], "timeout": connect.HOOK_TIMEOUT}]
@@ -195,7 +195,7 @@ def test_the_plugin_already_connects_claude_code(home):
 def test_cli_connect_dry_run_changes_nothing(home, capsys):
     (home / ".claude").mkdir()
     assert cli.main(["connect", "--exe", EXE, "--dry-run"]) == 0
-    assert "add the recall hook" in capsys.readouterr().out
+    assert "point it to a note when one fits" in capsys.readouterr().out
     assert not (home / ".claude" / "settings.json").exists()
 
 
@@ -406,9 +406,11 @@ def test_paste_snippet_has_the_full_nesting(home):
 
 
 def test_codex_is_connected_through_its_own_cli_only_when_installed(home, codex):
-    assert not [c for c in connect.connect(home, EXE, hook=False, mcp=True) if c["tool"] == "Codex"]
+    [change] = connect.connect(home, EXE, hook=False, mcp=True)
+    assert change["status"] == "skipped" and "the codex command is not on PATH" in change["reason"]
+    assert not config.load_manifest()["changes"]
     (home / ".codex").mkdir()
-    assert any(step.startswith("Codex: add the second-brain MCP server") for step in connect.plan(home, hook=False, mcp=True))
+    assert any(step.startswith("Codex: let it save and search notes") for step in connect.plan(home, hook=False, mcp=True))
     [change] = [c for c in connect.connect(home, EXE, hook=False, mcp=True) if c["tool"] == "Codex"]
     assert change["status"] == "added" and change["kind"] == "mcp-cli"
     assert codex["calls"] == [[CODEX, "mcp", "add", "second-brain", "--", EXE, "mcp"]]
@@ -418,7 +420,9 @@ def test_codex_is_connected_through_its_own_cli_only_when_installed(home, codex)
 
 def test_codex_is_skipped_without_its_command(home):
     (home / ".codex").mkdir()
-    assert not [c for c in connect.connect(home, EXE, hook=False, mcp=True) if c["tool"] == "Codex"]
+    [change] = connect.connect(home, EXE, hook=False, mcp=True)
+    assert change["status"] == "skipped" and "the codex command is not on PATH" in change["reason"]
+    assert not config.load_manifest()["changes"]
     assert not (home / ".codex" / "config.toml").exists()
 
 

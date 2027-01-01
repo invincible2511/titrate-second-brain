@@ -117,5 +117,5 @@ jobs:
           else
             sh install.sh | tee install.log
           fi
-          grep -q "Done. Run 'second-brain setup'" install.log
+          grep "Installed. Run 'second-brain setup'" install.log
           "$RUNNER_TEMP/bin/second-brain" --version | grep -E "^second-brain [0-9]"

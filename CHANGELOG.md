@@ -10,10 +10,11 @@ Notable changes to Titrate Second Brain. The format follows [Keep a Changelog](h
 
 ### Changed
 
-- The guided setup is shorter and speaks plain words. It suggests a setup, names the AI tools to restart, and ends with something to try first. If no tool could be connected, it says what is missing.
+- The guided setup is shorter and speaks plain words. It suggests a setup, names the AI tools to restart, and ends with something to try first. If a tool could not be connected, it says what is missing.
 - The one-line installers print a few lines instead of pages, put the command on your PATH themselves, and say when you need a new terminal.
 - The five tools for AI now say when to use which one, and what their arguments mean. They cost a session less than before: about 650 tokens instead of 670. Four of them are marked as only reading, for AI tools that ask before a tool changes something.
 - Installing brings three packages fewer.
+- Close the notes window before you update: a window of 0.2.0 that is still open is not found again by `second-brain open`.
 - `second-brain connect` prints one line for each AI tool, and `second-brain uninstall` ends with the command that removes the program too.
 
 ### Fixed

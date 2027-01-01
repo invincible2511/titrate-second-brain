@@ -67,7 +67,10 @@ def mark(kind: str, stream=None) -> str:
 
 
 def say(line: str) -> None:
-    """Print a line without breaking a word at the edge of the terminal; what follows lines up below its first word."""
+    """Print a line without breaking a word at the edge of the terminal; what follows lines up below its first word.
+    A line that starts with four spaces is there to be copied, so it stays in one piece."""
+    if line.startswith("    "):
+        return print(line)
     text = line.lstrip(" -")
     start = line[:len(line) - len(text)]
     print(textwrap.fill(text, shutil.get_terminal_size().columns - 1, initial_indent=start, subsequent_indent=" " * len(start),

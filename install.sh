@@ -38,6 +38,7 @@ PATH="$bin:$PATH"
 
 # Ask questions only when a terminal can really be opened (not in CI, docker without -t, or ssh without a tty).
 if [ -t 1 ] && (: </dev/tty) 2>/dev/null; then
+    trap : INT   # Ctrl+C leaves the questions, not the line below
     "$bin/second-brain" setup </dev/tty || true
 else
     echo "Installed. Run 'second-brain setup' to connect your AI tools."

@@ -1,5 +1,6 @@
 import os
 import re
+from pathlib import Path
 
 import pytest
 
@@ -137,3 +138,12 @@ def test_backups_your_own_folders_and_other_notes_inside_our_folder_stay(default
     assert sorted(p.name for p in own.iterdir()) == ["note-backup", "old-notes", "vault"]
     assert (backup / "x.md").exists() and (vault / "x.md").exists() and len(list(old.rglob("*.md"))) == 2
     assert not default_notes.exists() and sum("it holds notes, or copies of them" in line for line in report) == 3
+
+
+def test_uninstall_names_what_it_could_not_know_about(capsys):
+    settings = connect.claude_dir(Path.home()) / "settings.json"
+    settings.parent.mkdir(parents=True)
+    settings.write_text('{"enabledPlugins": {"second-brain@titrate-second-brain": true}}', encoding="utf-8")
+    assert cli.main(["uninstall", "--keep-data"]) == 0
+    out = capsys.readouterr().out
+    assert "Still connected: Claude Code plugin" in out and "/plugin uninstall" in out and "no longer use" not in out

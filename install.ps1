@@ -16,7 +16,7 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     # A terminal opened by a program that PowerShell 7 started inherits its modules, which Windows PowerShell cannot load.
     $modules = $env:PSModulePath
     $env:PSModulePath = [Environment]::GetEnvironmentVariable("PSModulePath", "Machine")
-    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex" | Out-Null
+    powershell -ExecutionPolicy ByPass -c "`$ProgressPreference = 'SilentlyContinue'; irm https://astral.sh/uv/install.ps1 | iex" | Out-Null
     $env:PSModulePath = $modules
     if ($LASTEXITCODE -ne 0) { throw "The uv installer failed" }
     Refresh-Path
@@ -61,6 +61,9 @@ if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) {
     Write-Host "Installed. Run 'second-brain setup' to connect your AI tools."
 } else {
     $env:Path = "$bin;$env:Path"
-    & (Join-Path $bin "second-brain.exe") setup
+    try { & (Join-Path $bin "second-brain.exe") setup } finally {   # also after Ctrl+C
+        if ($newTerminal) { Write-Host "Open a new terminal first: this one does not know the second-brain command yet." }
+        $newTerminal = $false
+    }
 }
 if ($newTerminal) { Write-Host "Open a new terminal first: this one does not know the second-brain command yet." }

@@ -142,8 +142,9 @@ class Terminal:
         os.waitpid(self.pid, 0)
 
 
-def talk(command: str, answers: tuple[tuple[str, str], ...] = (), limit: float = 60) -> str:
-    """Run a command in a new terminal; answer each question once its text is on the screen and the screen is still."""
+def talk(command: str, answers: tuple[tuple[tuple[str, ...], str], ...] = (), limit: float = 60) -> str:
+    """Run a command in a new terminal; answer each question once its text, which a released version may word differently, is
+    on the screen and the screen is still."""
     print(f"\n$ {command}", flush=True)
     terminal, waiting = Terminal(shell(command), clean_env()), list(answers)
     out, start, seen, last = "", time.monotonic(), 0, time.monotonic()
@@ -155,7 +156,7 @@ def talk(command: str, answers: tuple[tuple[str, str], ...] = (), limit: float =
             out, last = out + new, time.monotonic()
             if "\x1b[6n" in new:
                 terminal.type("\x1b[1;1R")
-        elif waiting and waiting[0][0] in plain(out[seen:]) and time.monotonic() - last > 0.5:
+        elif waiting and any(text in plain(out[seen:]) for text in waiting[0][0]) and time.monotonic() - last > 0.5:
             seen = len(out)
             terminal.type(waiting.pop(0)[1])
         if time.monotonic() - start > limit:
@@ -168,7 +169,7 @@ def talk(command: str, answers: tuple[tuple[str, str], ...] = (), limit: float =
     print("\n".join(f"  | {line}" for line in lines[-70:]))
     print(f"  ({time.monotonic() - start:.1f} s)", flush=True)
     if waiting:
-        check(False, f"{command}: asked {waiting[0][0]!r}")
+        check(False, f"{command}: asked {waiting[0][0][0]!r}")
     return text
 
 
@@ -205,7 +206,7 @@ def main() -> int:
 
     unknown = ("; if (-not (Get-Command second-brain -ErrorAction SilentlyContinue)) { 'NOT KNOWN HERE' }" if WIN else
                "; command -v second-brain >/dev/null || echo 'NOT KNOWN HERE'")
-    said = talk("second-brain" if folders else install_line(args.package) + unknown, (("How would you like", "\r"), ("Go ahead?", "y\r")), limit=240)
+    said = talk("second-brain" if folders else install_line(args.package) + unknown, ((("How would you like", "How should it connect"), "\r"), (("Go ahead?",), "y\r")), limit=240)
     check("Done" in said, "the install line ends with a finished setup")
     if args.package:   # the words of a released version are not this checkout's
         check("+ annotated-types" not in said, "the install shows no list of Python packages")
@@ -219,7 +220,7 @@ def main() -> int:
     check(re.search(r"(?m)^second-brain \d+\.\d+", talk("second-brain --version")), "a new terminal finds second-brain")
     check("Saved in" in talk(f'second-brain add "{NOTE}"'), "second-brain add saves a note")
     check(WORD in talk('second-brain read search --q "weekly report"'), "second-brain read search finds it")
-    check("Connected to Claude Code" in talk("second-brain", (("What would you like", "\x03"),), limit=30), "second-brain shows the home screen")
+    check("Connected to Claude Code" in talk("second-brain", ((("What would you like",), "\x03"),), limit=30), "second-brain shows the home screen")
 
     hooks = json.loads(settings.read_text(encoding="utf-8")).get("hooks", {})
     asked = [h for group in hooks.get("UserPromptSubmit", []) for h in group["hooks"]]

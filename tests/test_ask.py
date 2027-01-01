@@ -1,6 +1,7 @@
 """Questions and looks in a terminal, with the keys and the terminal played by the test."""
 
 import io
+import os
 
 import pytest
 
@@ -116,3 +117,29 @@ def test_a_mark_the_terminal_cannot_write_becomes_plain(screen, monkeypatch):
     assert look.mark("good", screen) == "\u2713"
     screen.encoding = "cp437"
     assert look.mark("good", screen) == "ok"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows hands over whole keys")
+def test_keys_that_arrive_together_are_all_read(monkeypatch):
+    import pty
+
+    main, end = pty.openpty()
+    with os.fdopen(end, closefd=True) as terminal:
+        monkeypatch.setattr(ask.sys, "stdin", terminal)
+        os.write(main, b"\x1b[B\x1b[1;2Ax\r")
+        assert [ask.key() for _ in range(4)] == [ask.DOWN, ask.UP, "x", ask.ENTER]
+    os.close(main)
+
+
+def test_a_note_typed_in_the_menu_holds_no_escape_codes(types):
+    types("Deplyo\x1b[D\x1b[D on\x07 Tuesday")
+    assert ask.Asker().text("What?") == "Deplyo on Tuesday"
+
+
+def test_what_is_to_be_copied_is_never_broken(monkeypatch, capsys):
+    monkeypatch.setattr(look.shutil, "get_terminal_size", lambda: type("Size", (), {"lines": 8, "columns": 30}))
+    copied = '    {"command": ["/opt/John Smith/bin/second-brain", "mcp"]}'
+    look.say(copied)
+    look.say("  - a line that is longer than the window is")
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == copied and out[1:] == ["  - a line that is longer", "    than the window is"]

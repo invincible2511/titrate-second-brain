@@ -91,8 +91,10 @@ def cmd_connect(args: argparse.Namespace) -> int:
 
 
 def cmd_uninstall(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
     from .config import load_manifest
-    from .connect import memory_folders, uninstall
+    from .connect import connections, memory_folders, uninstall
     from .files import display_path
 
     delete, notes = args.delete_data, args.delete_notes
@@ -122,7 +124,12 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
     print("\n".join(uninstall(delete_data=delete, delete_notes=notes)))
     if load_manifest()["changes"]:   # something is still connected
         return 1
-    if remove:
+    left = [place for place, on in connections(Path.home()).items() if on]
+    if left:   # the plugin, or an entry added by hand
+        print(f"Still connected: {', '.join(left)}. Take it out there before you remove the program.")
+        if "Claude Code plugin" in left:
+            print("In Claude Code: /plugin uninstall second-brain@titrate-second-brain")
+    elif remove:
         print(f"Your AI tools no longer use the second brain. To remove the program too, close them and run: {remove}")
     return 0
 

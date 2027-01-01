@@ -1,4 +1,5 @@
 import json
+import subprocess
 
 import pytest
 
@@ -36,6 +37,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(connect.Path, "home", lambda: home)
     monkeypatch.setattr(connect, "find_executable", lambda: (EXE, ""))
+    monkeypatch.setattr(connect, "lasting_command", lambda found=None: EXE)
     monkeypatch.setattr(wizard, "mcp_tokens", lambda: 673)
     return home
 
@@ -154,11 +156,11 @@ def test_leaving_at_a_question_changes_nothing(home):
     assert not (home / ".cursor" / "mcp.json").exists()
 
 
-@pytest.mark.parametrize("found, says", [([], "Install one"), (["VS Code"], "GitHub Copilot"), (["Codex"], "Open Codex once")])
+@pytest.mark.parametrize("found, says", [([], "Install one"), (["VS Code"], "GitHub Copilot"), (["Cursor"], "Open Cursor once")])
 def test_without_a_connected_tool_the_setup_says_what_is_missing(home, monkeypatch, found, says):
     monkeypatch.setattr(connect, "detect_tools", lambda home: found)
     lines = []
-    assert wizard.run(ScriptedAsker(True), out=lines.append, home=home) == 0
+    assert wizard.run(ScriptedAsker(), out=lines.append, home=home) == 0   # and asks nothing, as there is nothing to agree to
     end = "\n".join(lines[lines.index("") + 1:])
     assert "No AI tool is connected yet" in end and says in end and "Done." not in end
 
@@ -167,6 +169,52 @@ def test_the_last_line_says_whether_a_new_terminal_is_needed(home, monkeypatch):
     (home / ".cursor").mkdir()
     for lasting, says in ((EXE, ", type second-brain."), (None, ", open a new terminal and type second-brain.")):
         monkeypatch.setattr(connect, "lasting_command", lambda found=None, lasting=lasting: lasting)
+        monkeypatch.setattr(wizard, "put_on_path", lambda exe, out: None)
         lines = []
         wizard.run(ScriptedAsker(True), out=lines.append, home=home)
         assert lines[-1].endswith(says)
+
+
+def test_a_tool_whose_command_is_missing_is_named_with_the_reason(home):
+    (home / ".codex").mkdir()
+    lines = []
+    assert wizard.run(ScriptedAsker(), out=lines.append, home=home) == 0
+    text = "\n".join(lines)
+    assert "the codex command is not on PATH" in text and "No AI tool is connected yet" in text and "Open Codex once" not in text
+
+
+def test_claude_code_without_its_command_is_not_called_complete(home):
+    (home / ".claude").mkdir()
+    lines = []
+    assert wizard.run(ScriptedAsker("recommended", True), out=lines.append, home=home) == 0
+    assert "  Claude Code: connected" in lines and any("cannot save or search notes yet" in line for line in lines)
+    assert not any(line.startswith("Try it") for line in lines)
+
+
+def test_the_plugin_counts_as_connected(home):
+    (home / ".claude").mkdir()
+    (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"second-brain@titrate-second-brain": true}}', encoding="utf-8")
+    lines = []
+    assert wizard.run(ScriptedAsker(), out=lines.append, home=home) == 0
+    assert "Claude Code is connected already, through its plugin." in lines and any("Done." in line for line in lines)
+
+
+def test_running_setup_again_asks_for_no_restart(home):
+    (home / ".cursor").mkdir()
+    wizard.run(ScriptedAsker(True), out=lambda _: None, home=home)
+    lines = []
+    wizard.run(ScriptedAsker(True), out=lines.append, home=home)
+    assert "  Cursor: connected already" in lines and not any("Restart" in line for line in lines)
+
+
+@pytest.mark.parametrize("code, said, adds", [(0, "", False), (1, "already up-to-date", False), (1, "no shell found", True)])
+def test_the_command_is_put_on_path_when_only_uv_knows_it(home, monkeypatch, code, said, adds):
+    ran = []
+    monkeypatch.setattr(connect, "lasting_command", lambda found=None: None)
+    monkeypatch.setattr(wizard, "which", lambda name: "/fake/uv")
+    monkeypatch.setattr(wizard.subprocess, "run", lambda cmd, **kw: ran.append(cmd[1:]) or subprocess.CompletedProcess(cmd, code, "", said))
+    (home / ".cursor").mkdir()
+    lines = []
+    assert wizard.run(ScriptedAsker(True), out=lines.append, home=home) == 0
+    assert ran == [["tool", "update-shell"]] and "  - put the second-brain command on your PATH" in lines
+    assert any("Add this folder to your PATH" in line for line in lines) is adds

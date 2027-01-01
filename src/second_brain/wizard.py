@@ -26,16 +26,23 @@ def install_command(out) -> str | None:
     uv = which("uv")
     result = subprocess.run([uv, *connect.INSTALL_COMMAND.split()[1:]], text=True) if uv else None
     if result is None or result.returncode != 0:
-        out(f"Could not install the command. Run this yourself, then `second-brain setup`: {connect.INSTALL_COMMAND}")
+        out("Could not install the command. Run these yourself:")
+        out(f"    {connect.INSTALL_COMMAND}")
+        out("    second-brain setup")
         return None
     exe, reason = connect.find_executable()
     if not exe:
         out(f"Installed, but {reason}. Open a new terminal, then run `second-brain setup`.")
-    elif not connect.lasting_command():   # its folder is not on PATH; uv adds it for new terminals
-        shell = subprocess.run([uv, "tool", "update-shell"], capture_output=True, encoding="utf-8", errors="replace")
-        if shell.returncode and "up-to-date" not in shell.stderr:   # which it is when setup runs twice in one terminal
-            out(f"Add {Path(exe).parent} to your PATH, so that the second-brain command is found.")
     return exe
+
+
+def put_on_path(exe: str, out) -> None:
+    """uv made the command, in a folder that this terminal does not look in. uv adds the folder for new terminals."""
+    uv = which("uv")
+    shell = subprocess.run([uv, "tool", "update-shell"], capture_output=True, encoding="utf-8", errors="replace") if uv else None
+    if shell is None or shell.returncode and "up-to-date" not in shell.stderr:   # which it is when setup runs twice in one terminal
+        out("Add this folder to your PATH, so that the second-brain command is found:")
+        out(f"    {Path(exe).parent}")
 
 
 def run(ask=None, out=say, home: Path | None = None) -> int:
@@ -56,6 +63,8 @@ def run(ask=None, out=say, home: Path | None = None) -> int:
         if exe is None:
             out("Your AI tools are not connected yet.")
             return 2
+    if exe and not connect.lasting_command():
+        put_on_path(exe, out)
     changes = connect.connect(home, exe, hook=hook, mcp=mcp)
     for line in connect.report_lines(changes):
         out(f"  {line}")
@@ -101,11 +110,18 @@ def _questions(ask, out, home: Path) -> tuple | None:
         out(f"It lets your AI tools save and search notes ({tokens}).")
 
     exe = connect.find_executable()[0] if hook or mcp else ""
+    steps = connect.plan(home, hook=hook, mcp=mcp)
+    if connect.plugin_enabled(home):
+        out("Claude Code is connected already, through its plugin.")
+    if not steps and exe is not None and not found:   # nothing to agree to; the end says why
+        return tools, hook, mcp, exe, None, False
     out("")
     out("It will:")
     if exe is None:
-        out(f"  - install the second-brain command, and put it on your PATH: {connect.INSTALL_COMMAND}")
-    for step in connect.plan(home, hook=hook, mcp=mcp) or ["connect nothing yet (no supported tools chosen)"]:
+        out(f"  - install the second-brain command, and put it on your PATH ({connect.INSTALL_COMMAND})")
+    elif exe and not connect.lasting_command():
+        out("  - put the second-brain command on your PATH")
+    for step in steps or ["connect no AI tool"]:
         out(f"  - {step}")
     if found:
         out(f"  - use the notes in {display_path(found['folder'])}")
@@ -132,8 +148,9 @@ def _next_steps(found: list[str], changes: list[dict], wanted: bool, home: Path)
             lines.append("Install one, such as Claude Code or Cursor.")
         return [*lines, f"Then {again}."]
     lines = [f"{mark('good')} Done."]
-    if connected:
-        lines.append(f"Restart {' and '.join(filter(None, (', '.join(connected[:-1]), connected[-1])))}.")
+    new = connect.connected([c for c in changes if c["status"] == "added"])
+    if new:
+        lines.append(f"Restart {' and '.join(filter(None, (', '.join(new[:-1]), new[-1])))}.")
     savers = connect.connected([c for c in changes if c["kind"] != "hook"])
     if savers:
         lines.append(f'Try it: tell {savers[0]} "Remember that our weekly report is due on Friday". In a new session, ask when it is due.')
