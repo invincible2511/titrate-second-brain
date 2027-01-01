@@ -32,14 +32,16 @@ This takes about three minutes: install, connect your AI tools, save a note and 
     second-brain setup
     ```
 
-=== "pip"
+=== "pipx or pip"
 
     Needs Python 3.11 or newer.
 
     ```bash
-    pip install titrate-second-brain
+    pipx install titrate-second-brain    # or pip, inside a virtual environment or on Windows
     second-brain setup
     ```
+
+    On macOS and newer Linux systems, `pip` on its own stops with `externally-managed-environment`. Use [pipx](https://pipx.pypa.io/), uv or the one-line installer.
 
 Both scripts are short; read them first if you like: [install.ps1](https://github.com/invincible2511/titrate-second-brain/blob/main/install.ps1), [install.sh](https://github.com/invincible2511/titrate-second-brain/blob/main/install.sh).
 

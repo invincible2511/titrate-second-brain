@@ -5,7 +5,7 @@
 **A local second brain for Claude Code, Codex and other AI agents.** Your notes stay on your computer as plain Markdown files, and your AI tools can search, read and add to them through MCP. No cloud, no account, no telemetry.
 
 ```bash
-uv tool install titrate-second-brain    # or: pip install titrate-second-brain
+uv tool install titrate-second-brain    # or: pipx install titrate-second-brain
 second-brain setup
 ```
 
@@ -32,6 +32,12 @@ No uv or Python yet? [Get started](https://invincible2511.github.io/titrate-seco
 - **Projects and teams**: notes belong to a project or to all of them, and a project can share notes in its repository.
 - **Markdown files you own**: read or edit them with any editor. The search index can always be rebuilt from them.
 - **Safe setup**: changes only the tools you have, backs up every settings file it edits, and `second-brain uninstall` removes what it added and keeps your notes.
+
+## Try it on Glama
+
+[![Titrate Second Brain on Glama](https://glama.ai/mcp/servers/invincible2511/titrate-second-brain/badges/score.svg)](https://glama.ai/mcp/servers/invincible2511/titrate-second-brain)
+
+Glama lists this server with its tools and a quality score, and can run it for a first look before you install it. A server tried there runs on Glama's computers, not on yours, so use sample notes only.
 
 ## Learn more
 

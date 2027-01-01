@@ -61,7 +61,7 @@ We test recall on 120 notes and 150 requests, written without seeing the code.
 ## Start in two commands
 
 ```bash
-uv tool install titrate-second-brain    # or: pip install titrate-second-brain
+uv tool install titrate-second-brain    # or: pipx install titrate-second-brain
 second-brain setup
 ```
 

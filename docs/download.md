@@ -27,13 +27,15 @@ The latest version is **{{ version }}**, released on {{ date }}. [What is new](p
     uv tool install titrate-second-brain
     ```
 
-=== "pip"
+=== "pipx or pip"
 
     Needs Python 3.11 or newer.
 
     ```bash
-    pip install titrate-second-brain
+    pipx install titrate-second-brain    # or pip, inside a virtual environment or on Windows
     ```
+
+    On macOS and newer Linux systems, `pip` on its own stops with `externally-managed-environment`. Use [pipx](https://pipx.pypa.io/), uv or the one-line installer.
 
 === "npm"
 
