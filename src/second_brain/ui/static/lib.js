@@ -13,7 +13,7 @@ export async function enter(home = "") {
   const code = new URLSearchParams(location.hash.slice(1)).get("enter");
   if (code) {
     history.replaceState(null, "", `/${home}`);
-    try { sessionStorage.setItem(KEY, (await call("/api/enter", { code })).token); } catch { /* an old link: the token may still be here */ }
+    try { sessionStorage.setItem(KEY, (await call("/page/enter", { code })).token); } catch { /* an old link: the token may still be here */ }
   }
   token = sessionStorage.getItem(KEY) || "";
   return token !== "";

@@ -102,8 +102,8 @@ def test_the_address_works_once_and_does_not_hold_the_key(live):
     address = live.address()
     assert live.token not in address
     code = address.partition("#enter=")[2]
-    assert ask(live, "/api/enter", {"code": code}, X_Page_Token=None)[1] == {"token": live.token}
-    assert ask(live, "/api/enter", {"code": code}, X_Page_Token=None)[0] == 403
+    assert ask(live, "/page/enter", {"code": code}, X_Page_Token=None)[1] == {"token": live.token}
+    assert ask(live, "/page/enter", {"code": code}, X_Page_Token=None)[0] == 403
 
 
 @pytest.mark.parametrize("body, status", [(b"[]", 400), (b"{", 400), (b"x" * (server.MAX_BODY + 1), 413), (b"x" * (5 * server.MAX_BODY), 413)])
@@ -257,8 +257,8 @@ def test_another_users_try_does_not_use_up_the_code(live, monkeypatch):
     code = live.new_code()
     with monkeypatch.context() as m:
         m.setattr(server, "same_user", lambda *_: False)
-        assert ask(live, "/api/enter", {"code": code}, X_Page_Token=None)[0] == 403
-    assert ask(live, "/api/enter", {"code": code}, X_Page_Token=None)[1] == {"token": live.token}
+        assert ask(live, "/page/enter", {"code": code}, X_Page_Token=None)[0] == 403
+    assert ask(live, "/page/enter", {"code": code}, X_Page_Token=None)[1] == {"token": live.token}
 
 
 def test_a_computer_that_slept_does_not_stop_the_window(api, monkeypatch):

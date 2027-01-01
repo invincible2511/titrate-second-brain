@@ -83,7 +83,8 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"   # on Windows it would let another program take over the port
 
     def __init__(self, page: Page, api, port: int | None = None) -> None:
-        """api: has `routes`, {(method, path): what answers it}, and `warm`, run once in the background."""
+        """api: has `routes`, {(method, path): what answers it}, and `warm`, run once in the background. Paths below /page/
+        are this server's own."""
         self.page, self.api, self.token, self.codes, self.lock = page, api, secrets.token_urlsafe(32), {}, threading.Lock()
         self.last = time.monotonic()
         self.files = {"/" + p.name: (p.read_bytes(), TYPES[p.suffix]) for folder in (STATIC, *page.folders)
@@ -218,12 +219,12 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             return self._json(400, {"error": "Send a JSON object."})
         path = urlsplit(self.path).path
-        if path == "/api/enter":
+        if path == "/page/enter":
             if not same_user(*self.client_address, self.server.server_port):   # and the code still works for its owner
                 return self._json(403, {"error": f"Only the user who started {self.server.page.name} can open this."})
             ok = self.server.use_code(data.get("code"))
             return self._json(200, {"token": self.server.token}) if ok else self._json(403, {"error": "This link was used already."})
-        if path == "/api/hello":   # asked before anyone trusts this port with the token, so without one
+        if path == "/page/hello":   # asked before anyone trusts this port with the token, so without one
             return self._json(200, {"proof": proof(self.server.token, str(data.get("nonce", ""))[:100])})
         self._call("POST", path, data)
 
@@ -231,9 +232,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self._known():
             return self._json(401, {"error": f"Open this page with: {self.server.page.command}"})
         self.server.last = time.monotonic()
-        if (method, path) == ("POST", "/api/code"):
+        if (method, path) == ("POST", "/page/code"):
             return self._json(200, {"code": self.server.new_code()})
-        if (method, path) == ("POST", "/api/stop"):
+        if (method, path) == ("POST", "/page/stop"):
             self._json(200, {})
             return threading.Thread(target=self.server.shutdown, daemon=True).start()
         work = self.server.api.routes.get((method, path))
@@ -273,11 +274,11 @@ def running(page: Page, state: str | None = None) -> str | None:
                 return json.loads(answer.read())
 
         nonce = secrets.token_urlsafe(24)
-        if not hmac.compare_digest(str(ask("/api/hello", {"nonce": nonce})["proof"]).encode(), proof(token, nonce).encode()):
+        if not hmac.compare_digest(str(ask("/page/hello", {"nonce": nonce})["proof"]).encode(), proof(token, nonce).encode()):
             return None   # the page has gone, and another program has its port now
         key = {"X-Page-Token": token}
         if state is not None and known.get("state") != state:
-            ask("/api/stop", {}, **key)
+            ask("/page/stop", {}, **key)
             for _ in range(60):   # until its port is free again
                 with socket.socket() as s:
                     s.settimeout(0.5)
@@ -285,7 +286,7 @@ def running(page: Page, state: str | None = None) -> str | None:
                         break
                 time.sleep(0.05)
             return None
-        return f"{base}/#enter={ask('/api/code', {}, **key)['code']}"
+        return f"{base}/#enter={ask('/page/code', {}, **key)['code']}"
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError):   # also when another program has the port now
         return None
 
