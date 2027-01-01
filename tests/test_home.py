@@ -77,7 +77,7 @@ def test_the_menu_comes_back_until_quit():
 
 
 def test_a_note_that_starts_with_a_dash_is_saved_from_the_menu(monkeypatch, capsys):
-    monkeypatch.setattr("second_brain.wizard.Asker", lambda: Picks("add", "--no tabs", "quit"))
+    monkeypatch.setattr("second_brain.ask.Asker", lambda: Picks("add", "--no tabs", "quit"))
     assert cli.cmd_home(cli.build_parser()) == 0
     assert "Saved in" in capsys.readouterr().out
 

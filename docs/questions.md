@@ -31,7 +31,7 @@ Yes. Run `second-brain open` to change them in the [notes window](guides/notes-w
 
 ## Will it fill up my AI tool's context?
 
-The memory tools take about 670 tokens per session. A pointer adds about 65, only when a note clearly fits. Notes are never loaded all at once.
+The memory tools take about 650 tokens per session. A pointer adds about 65, only when a note clearly fits. Notes are never loaded all at once.
 
 ## Can I bring my existing notes?
 

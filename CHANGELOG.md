@@ -4,6 +4,22 @@ Notable changes to Titrate Second Brain. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- The second brain has an entry in the official [MCP Registry](https://registry.modelcontextprotocol.io/), where AI tools look for MCP servers.
+
+### Changed
+
+- The guided setup is shorter and speaks plain words. It suggests a setup, names the AI tools to restart, and ends with something to try first. If no tool could be connected, it says what is missing.
+- The one-line installers print a few lines instead of pages, put the command on your PATH themselves, and say when you need a new terminal.
+- The five tools for AI now say when to use which one, and what their arguments mean. They cost a session less than before: about 650 tokens instead of 670. Four of them are marked as only reading, for AI tools that ask before a tool changes something.
+- Installing brings three packages fewer.
+- `second-brain connect` prints one line for each AI tool, and `second-brain uninstall` ends with the command that removes the program too.
+
+### Fixed
+
+- On Windows with a long PATH, looking for your AI tools takes a few hundredths of a second instead of half a second or more.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added

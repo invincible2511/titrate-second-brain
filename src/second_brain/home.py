@@ -50,7 +50,7 @@ def show(out=print) -> None:
 
 def run(commands: dict, ask=None, out=print) -> int:
     """commands: what each choice runs, by name; the command line owns them."""
-    from .wizard import Asker
+    from .ask import Asker
 
     ask = ask or Asker()
     show(out)

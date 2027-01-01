@@ -19,7 +19,7 @@ If no note clearly matches, nothing is added. If the search takes longer than ha
 
 | | Tokens |
 |---|---|
-| Memory tools and when to use them, each session | about 670 |
+| Memory tools and when to use them, each session | about 650 |
 | Each pointer shown | about 33, plus 32 for a short notice |
 | A request with no match | 0 |
 

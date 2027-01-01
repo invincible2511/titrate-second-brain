@@ -1,54 +1,24 @@
 """The guided setup: `second-brain setup`, or `second-brain` with no command in a terminal.
 
-Questions go through an Asker, so tests can answer them without a terminal. The real Asker uses questionary, which is
-imported only here: the recall hook never pays for it.
+Questions go through an Asker, so tests can answer them without a terminal.
 """
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 from pathlib import Path
 
 from . import connect
+from .ask import Asker
 from .config import SettingsError
 from .doctor import mcp_tokens
 from .files import display_path, notes_text, which
+from .look import mark, paint, say
 
 
 class Cancelled(KeyboardInterrupt):
-    """The user left at a question."""
-
-
-class Asker:
-    """Arrow-key questions in a terminal."""
-
-    def __init__(self) -> None:
-        import questionary
-
-        self.q = questionary
-
-    @staticmethod
-    def _answer(question):
-        answer = question.ask()
-        if answer is None:
-            raise Cancelled
-        return answer
-
-    def confirm(self, message: str, default: bool = True) -> bool:
-        return self._answer(self.q.confirm(message, default=default))
-
-    def select(self, message: str, choices: list[tuple[str, str]], default: str | None = None) -> str:
-        options = [self.q.Choice(title, value=value) for title, value in choices]
-        return self._answer(self.q.select(message, choices=options, default=default))
-
-    def text(self, message: str) -> str:
-        return self._answer(self.q.text(message))
-
-    def checkbox(self, message: str, choices: list[tuple[str, str, bool]]) -> list[str]:
-        options = [self.q.Choice(title, value=value, checked=checked) for title, value, checked in choices]
-        return self._answer(self.q.checkbox(message, choices=options))
+    """The user left at a question, before anything was changed."""
 
 
 def install_command(out) -> str | None:
@@ -61,18 +31,53 @@ def install_command(out) -> str | None:
     exe, reason = connect.find_executable()
     if not exe:
         out(f"Installed, but {reason}. Open a new terminal, then run `second-brain setup`.")
-    elif Path(exe).parent not in [Path(p) for p in os.environ.get("PATH", "").split(os.pathsep) if p]:
-        out("Tip: run `uv tool update-shell` and open a new terminal, so the second-brain command is found there.")
+    elif not connect.lasting_command():   # its folder is not on PATH; uv adds it for new terminals
+        shell = subprocess.run([uv, "tool", "update-shell"], capture_output=True, encoding="utf-8", errors="replace")
+        if shell.returncode and "up-to-date" not in shell.stderr:   # which it is when setup runs twice in one terminal
+            out(f"Add {Path(exe).parent} to your PATH, so that the second-brain command is found.")
     return exe
 
 
-def run(ask=None, out=print, home: Path | None = None) -> int:
+def run(ask=None, out=say, home: Path | None = None) -> int:
     home = home or Path.home()
     ask = ask or Asker()
-    out("Titrate Second Brain: notes on this computer that your AI tools can find again.")
+    try:
+        plan = _questions(ask, out, home)
+    except KeyboardInterrupt:
+        raise Cancelled from None
+    if plan is None:
+        out("Nothing changed.")
+        return 1
+    tools, hook, mcp, exe, found, turn_off = plan
+    if found:
+        connect.use_titrate_notes(found)
+    if exe is None:
+        exe = install_command(out)
+        if exe is None:
+            out("Your AI tools are not connected yet.")
+            return 2
+    changes = connect.connect(home, exe, hook=hook, mcp=mcp)
+    for line in connect.report_lines(changes):
+        out(f"  {line}")
+    if turn_off:
+        try:
+            connect.turn_titrate_off(found)
+            out("  Titrate: memory off (back on with: titrate memory on)")
+        except (OSError, ValueError, SettingsError) as exc:
+            out(f"  Titrate: its memory is still on ({exc}); turn it off with: titrate memory off")
+    out("")
+    for line in _next_steps(tools, changes, wanted=hook or mcp, home=home):
+        out(line)
+    return 0
+
+
+def _questions(ask, out, home: Path) -> tuple | None:
+    """What to do: (tools found, hook, mcp, command or None, notes to reuse, turn Titrate's memory off). None is a no."""
+    out(paint("Welcome to Titrate Second Brain", "bold", "brand"))
+    out("Your notes as files on this computer, saved and found again by all your AI tools. Free, and no account.")
     out("")
     tools = connect.detect_tools(home)
-    out("AI tools found: " + (", ".join(tools) if tools else "none"))
+    out("AI tools found: " + (", ".join(tools) if tools else "none yet"))
     out("")
 
     found = connect.notes_to_reuse()
@@ -82,46 +87,57 @@ def run(ask=None, out=print, home: Path | None = None) -> int:
     turn_off = bool(found and found["on"]) and ask.confirm(
         "Turn the memory in Titrate off, so your AI tools do not get the same notes twice? The notes stay.")
 
-    choices = [(f"Let your AI tools search and save notes (MCP server, about {mcp_tokens() or 670} tokens per session)",
-                "mcp", True)]
-    if connect.uses_claude_hook(home):
-        choices.insert(0, ("Point Claude Code to a note when one fits your request (0 tokens until one does)", "hook", True))
-    chosen = ask.checkbox("How should it connect? (space to tick, enter to go on)", choices)
-    hook, mcp = "hook" in chosen, "mcp" in chosen
+    hook, mcp = connect.uses_claude_hook(home), True
+    tokens = f"about {mcp_tokens() or 650} tokens per session"
+    if hook:
+        out(f"Recommended lets your AI tools save and search notes ({tokens}), and points Claude Code to a note when one fits.")
+        out("")
+        if ask.select("How would you like to set it up?", [("Recommended", "recommended"), ("Let me choose", "custom")]) == "custom":
+            chosen = ask.checkbox("How should it connect?", [
+                ("Point Claude Code to a note when one fits your request (0 tokens until one does)", "hook", True),
+                (f"Let your AI tools save and search notes (MCP server, {tokens})", "mcp", True)])
+            hook, mcp = "hook" in chosen, "mcp" in chosen
+    else:
+        out(f"It lets your AI tools save and search notes ({tokens}).")
 
-    exe, reason = connect.find_executable() if chosen else ("", "")
+    exe = connect.find_executable()[0] if hook or mcp else ""
     out("")
-    out("This will:")
+    out("It will:")
     if exe is None:
-        out(f"  - install a lasting second-brain command ({reason})")
+        out(f"  - install the second-brain command, and put it on your PATH: {connect.INSTALL_COMMAND}")
     for step in connect.plan(home, hook=hook, mcp=mcp) or ["connect nothing yet (no supported tools chosen)"]:
         out(f"  - {step}")
     if found:
         out(f"  - use the notes in {display_path(found['folder'])}")
     if turn_off:
         out(f"  - turn memory off in {display_path(found['file'])}")
-    if not ask.confirm("Go ahead?"):
-        out("Nothing changed.")
-        return 1
-    if found:
-        connect.use_titrate_notes(found)
-    if exe is None:
-        exe = install_command(out)
-        if exe is None:
-            out("Your AI tools are not connected yet.")
-            return 2
-    for line in connect.report_lines(connect.connect(home, exe, hook=hook, mcp=mcp)):
-        out(f"  {line}")
-    if turn_off:
-        try:
-            connect.turn_titrate_off(found)
-            out("  Titrate: memory off (back on with: titrate memory on)")
-        except (OSError, ValueError, SettingsError) as exc:
-            out(f"  Titrate: its memory is still on ({exc}); turn it off with: titrate memory off")
-    out("")
-    out("Done. Restart your AI tools, then ask one to remember something.")
-    out("Check any time with: second-brain doctor")
-    return 0
+    out("  - back up each settings file it changes; second-brain uninstall undoes all of this")
+    return (tools, hook, mcp, exe, found, turn_off) if ask.confirm("Go ahead?") else None
+
+
+def _next_steps(found: list[str], changes: list[dict], wanted: bool, home: Path) -> list[str]:
+    """The end of the setup: whether it worked, what to try first, and how to come back."""
+    again = "type second-brain" if connect.lasting_command() else "open a new terminal and type second-brain"
+    connected = connect.connected(changes)
+    if wanted and not connected and not connect.plugin_enabled(home):
+        lines = [f"{mark('warn')} No AI tool is connected yet."]
+        if changes:
+            return [*lines, f"The lines above say why. Then {again}."]
+        opened = [tool for tool in found if tool != "VS Code"]
+        if opened:
+            lines.append(f"Open {' or '.join(opened)} once, so that its settings exist.")
+        if "VS Code" in found:
+            lines.append("VS Code needs GitHub Copilot.")
+        if not found:
+            lines.append("Install one, such as Claude Code or Cursor.")
+        return [*lines, f"Then {again}."]
+    lines = [f"{mark('good')} Done."]
+    if connected:
+        lines.append(f"Restart {' and '.join(filter(None, (', '.join(connected[:-1]), connected[-1])))}.")
+    savers = connect.connected([c for c in changes if c["kind"] != "hook"])
+    if savers:
+        lines.append(f'Try it: tell {savers[0]} "Remember that our weekly report is due on Friday". In a new session, ask when it is due.')
+    return [*lines, f"To see your notes and how things stand, {again}."]
 
 
 def choose_uninstall(ask=None, notes: tuple[int, str] | None = None) -> str | None:

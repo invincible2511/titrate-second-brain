@@ -116,8 +116,15 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
             f"Delete your settings{' and your notes' if notes else ''}? This cannot be undone."):
         print("Nothing changed.")
         return 1
+    from .program import way
+
+    remove = way(_program())["remove"]   # asked first: what tells it may be gone afterwards
     print("\n".join(uninstall(delete_data=delete, delete_notes=notes)))
-    return 1 if load_manifest()["changes"] else 0   # something is still connected
+    if load_manifest()["changes"]:   # something is still connected
+        return 1
+    if remove:
+        print(f"Your AI tools no longer use the second brain. To remove the program too, close them and run: {remove}")
+    return 0
 
 
 def cmd_hook(args: argparse.Namespace) -> int:
@@ -236,13 +243,18 @@ def cmd_open(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_update(args: argparse.Namespace) -> int:
+def _program():
     from .connect import find_executable
     from .product import COMMAND, TITLE
-    from .program import Program, update
+    from .program import Program
 
-    this = Program(TITLE, "titrate-second-brain", COMMAND, second_brain.__version__, __file__, lambda: find_executable()[0] or "")
-    return update(this, lambda: args.yes or _ask_yes("Go ahead?"))
+    return Program(TITLE, "titrate-second-brain", COMMAND, second_brain.__version__, __file__, lambda: find_executable()[0] or "")
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    from .program import update
+
+    return update(_program(), lambda: args.yes or _ask_yes("Go ahead?"))
 
 
 def cmd_home(parser: argparse.ArgumentParser) -> int:

@@ -52,18 +52,29 @@ def titrate(home):
 
 def test_full_setup_connects_claude_code(home):
     (home / ".claude").mkdir()
-    ask, lines = ScriptedAsker(["hook", "mcp"], True), []
+    ask, lines = ScriptedAsker("recommended", True), []
     assert wizard.run(ask, out=lines.append, home=home) == 0
     settings = json.loads((home / ".claude" / "settings.json").read_text(encoding="utf-8"))
     assert settings["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"] == EXE
-    assert any("Claude Code (recall hook): added" in line for line in lines)
-    assert ask.asked[0][2] == [("hook", True), ("mcp", True)]
+    assert "  Claude Code: connected" in lines and "Restart Claude Code." in lines
+    assert ask.asked[0][2] == ["recommended", "custom"]
+
+
+def test_each_part_can_be_chosen(home):
+    (home / ".claude").mkdir()
+    (home / ".cursor").mkdir()
+    ask, lines = ScriptedAsker("custom", ["mcp"], True), []
+    assert wizard.run(ask, out=lines.append, home=home) == 0
+    assert ask.asked[1][2] == [("hook", True), ("mcp", True)]
+    assert not (home / ".claude" / "settings.json").exists() and (home / ".cursor" / "mcp.json").exists()
+    assert "  Cursor: connected" in lines and any(line.startswith("Try it: tell Cursor") for line in lines)
 
 
 def test_the_hook_is_offered_only_with_claude_code(home):
-    ask = ScriptedAsker(["mcp"], True)
+    (home / ".cursor").mkdir()
+    ask = ScriptedAsker(True)
     assert wizard.run(ask, out=lambda _: None, home=home) == 0
-    assert ask.asked[0][2] == [("mcp", True)]
+    assert [kind for kind, *_ in ask.asked] == ["confirm"]
 
 
 def test_saying_no_changes_nothing(home, titrate):
@@ -95,8 +106,8 @@ def test_a_missing_command_is_part_of_the_plan_and_a_failed_install_connects_not
     (home / ".claude").mkdir()
     monkeypatch.setattr(connect, "find_executable", lambda: (None, "not on PATH"))
     lines = []
-    assert wizard.run(ScriptedAsker(["hook"], True), out=lines.append, home=home) == 2   # no uv on PATH here
-    assert any("install a lasting second-brain command (not on PATH)" in line for line in lines)
+    assert wizard.run(ScriptedAsker("recommended", True), out=lines.append, home=home) == 2   # no uv on PATH here
+    assert any("install the second-brain command" in line for line in lines)
     assert any("uv tool install titrate-second-brain" in line for line in lines)
     assert not (home / ".claude" / "settings.json").exists()
 
@@ -130,3 +141,32 @@ def test_stopping_setup_says_what_is_true(monkeypatch, capsys, stop, says):
     assert cli.main(["setup"]) == 1
     out = capsys.readouterr().out
     assert says in out and ("Nothing changed" in out) == (stop is wizard.Cancelled)
+
+
+def test_leaving_at_a_question_changes_nothing(home):
+    class Leaves(ScriptedAsker):
+        def confirm(self, message, default=True):
+            raise KeyboardInterrupt
+
+    (home / ".cursor").mkdir()
+    with pytest.raises(wizard.Cancelled):
+        wizard.run(Leaves(), out=lambda _: None, home=home)
+    assert not (home / ".cursor" / "mcp.json").exists()
+
+
+@pytest.mark.parametrize("found, says", [([], "Install one"), (["VS Code"], "GitHub Copilot"), (["Codex"], "Open Codex once")])
+def test_without_a_connected_tool_the_setup_says_what_is_missing(home, monkeypatch, found, says):
+    monkeypatch.setattr(connect, "detect_tools", lambda home: found)
+    lines = []
+    assert wizard.run(ScriptedAsker(True), out=lines.append, home=home) == 0
+    end = "\n".join(lines[lines.index("") + 1:])
+    assert "No AI tool is connected yet" in end and says in end and "Done." not in end
+
+
+def test_the_last_line_says_whether_a_new_terminal_is_needed(home, monkeypatch):
+    (home / ".cursor").mkdir()
+    for lasting, says in ((EXE, ", type second-brain."), (None, ", open a new terminal and type second-brain.")):
+        monkeypatch.setattr(connect, "lasting_command", lambda found=None, lasting=lasting: lasting)
+        lines = []
+        wizard.run(ScriptedAsker(True), out=lines.append, home=home)
+        assert lines[-1].endswith(says)

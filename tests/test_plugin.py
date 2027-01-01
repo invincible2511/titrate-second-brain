@@ -56,6 +56,6 @@ def test_the_npm_launcher_ships_only_its_script():
 def test_the_install_scripts_install_this_package():
     for name in ("install.sh", "install.ps1"):
         text = (ROOT / name).read_text(encoding="utf-8")
-        assert INSTALL_COMMAND.replace("install ", "install --upgrade ") in text
+        assert "uv tool install --quiet --upgrade" in text and INSTALL_COMMAND.split()[-1] in text
         assert f"invincible2511/titrate-second-brain/main/{name}" in text
         assert not re.search(r"titrate-ai|Titrate(?! Second Brain)", text)

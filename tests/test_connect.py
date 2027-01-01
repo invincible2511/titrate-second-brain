@@ -486,7 +486,7 @@ def test_cli_connect_and_uninstall_round_trip(home, capsys):
     (home / ".cursor").mkdir()
     assert cli.main(["connect", "--exe", EXE, "--yes"]) == 0
     out = capsys.readouterr().out
-    assert "Claude Code (recall hook): added" in out and "Cursor (MCP server): added" in out
+    assert "Claude Code: connected" in out and "Cursor: connected" in out
     assert cli.main(["doctor"]) == 0
     assert "Connected: Claude Code hook, Cursor MCP" in capsys.readouterr().out
     assert cli.main(["uninstall", "--keep-data"]) == 0

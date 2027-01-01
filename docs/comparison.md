@@ -24,7 +24,7 @@ A local second brain is not always the right choice. This page says when it help
 |---|---|---|---|
 | Where notes are | Markdown files on your computer | on a server | Markdown files on your computer |
 | Which tools can use them | Claude Code | those the service connects to, often phones and web chats too | any MCP tool on your computer |
-| What each session loads | the start of its index file, up to 200 lines or 25 KB | differs | about 670 tokens for the tools; a note only when it fits |
+| What each session loads | the start of its index file, up to 200 lines or 25 KB | differs | about 650 tokens for the tools; a note only when it fits |
 | Account | none beyond Claude Code | usually | none |
 | Finds notes by | the index the model reads | often by meaning | words, not meaning |
 

@@ -5,7 +5,7 @@ description: "Reference for the five MCP memory tools: search, get, recent, writ
 
 # MCP tools
 
-`second-brain mcp` runs an MCP server with five tools. Together with a line on when to use them, their definitions cost about 670 tokens of context per session; `second-brain doctor` shows the exact figure.
+`second-brain mcp` runs an MCP server with five tools. Together with a line on when to use them, their definitions cost about 650 tokens of context per session; `second-brain doctor` shows the exact figure.
 
 The server talks over stdio, so each AI tool starts its own. `second-brain mcp --http` serves the same tools over HTTP at `/mcp` instead, one server for every AI tool on the machine; see [Share your notes between Windows and WSL](../guides/windows-and-wsl.md).
 

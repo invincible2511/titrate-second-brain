@@ -6,7 +6,9 @@ Only what a person sees is styled. Piped output stays as it was, because program
 from __future__ import annotations
 
 import os
+import shutil
 import sys
+import textwrap
 
 STYLES = {"bold": "1", "soft": "2", "brand": "38;5;33", "good": "32", "warn": "33", "bad": "31"}   # brand: cobalt
 MARKS = {"good": ("\u2713", "ok"), "warn": ("!", "!"), "bad": ("\u2717", "x"), "off": ("\u25cb", "-"), "on": ("\u25cf", "*")}
@@ -62,3 +64,11 @@ def mark(kind: str, stream=None) -> str:
     except (UnicodeEncodeError, LookupError):
         sign = plain
     return paint(sign, {"on": "good", "off": "soft"}.get(kind, kind), stream=stream)
+
+
+def say(line: str) -> None:
+    """Print a line without breaking a word at the edge of the terminal; what follows lines up below its first word."""
+    text = line.lstrip(" -")
+    start = line[:len(line) - len(text)]
+    print(textwrap.fill(text, shutil.get_terminal_size().columns - 1, initial_indent=start, subsequent_indent=" " * len(start),
+                        break_long_words=False, break_on_hyphens=False) if text and "\x1b" not in line else line)

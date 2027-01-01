@@ -47,15 +47,15 @@ Both scripts are short; read them first if you like: [install.ps1](https://githu
 
 ## 2. Connect your AI tools
 
-The guided setup asks how to connect, shows what it will change, and asks before it goes ahead. It finds Claude Code, Claude Desktop, Codex, Cursor, VS Code, Windsurf, Gemini CLI and OpenCode, and leaves tools you do not have alone.
+The guided setup finds Claude Code, Claude Desktop, Codex, Cursor, VS Code, Windsurf, Gemini CLI and OpenCode, and leaves tools you do not have alone. It shows what it will change and asks before it goes ahead. With Claude Code you can also choose **Recommended**, or **Let me choose** to pick each part:
 
 ```text
-How should it connect? (space to tick, enter to go on)
- [x] Point Claude Code to a note when one fits your request (0 tokens until one does)
- [x] Let your AI tools search and save notes (MCP server, about 673 tokens per session)
+How should it connect? Space ticks, Enter goes on.
+  ● Point Claude Code to a note when one fits your request (0 tokens until one does)
+  ● Let your AI tools save and search notes (MCP server, about 650 tokens per session)
 ```
 
-Restart your AI tools afterwards, so they see the new connection.
+At the end it names the AI tools to restart, so that they see the new connection, and something to try first.
 
 !!! tip
     Use only Claude Code? The [plugin](guides/connect-your-tools.md#as-a-claude-code-plugin) connects it in one line.

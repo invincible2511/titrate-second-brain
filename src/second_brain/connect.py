@@ -34,6 +34,7 @@ PROMPT = "UserPromptSubmit"
 HOOK_ARGS = ["hook", "claude-code"]
 HOOK_TIMEOUT = 10   # seconds; the hook answers in well under one
 DONE = {"removed", "nothing to remove", "file is gone"}
+WORKS = ("added", "already there")
 
 
 def app_config_dir(home: Path) -> Path:
@@ -81,9 +82,8 @@ def mcp_targets(home: Path, exe: str) -> list[dict]:
 
 def find_executable() -> tuple[str | None, str]:
     """An absolute path to a lasting `second-brain` command, or None with the reason."""
-    # Every folder on PATH, not the first match: uvx and npx put their own short-lived copy in front of an installed one.
-    found = [exe for folder in os.environ.get("PATH", "").split(os.pathsep) for exe in [which(NAME, path=folder)] if exe]
-    lasting = next((exe for exe in found if not _temporary(exe)), None) or _uv_command()
+    found = _on_path()
+    lasting = lasting_command(found) or _uv_command()
     if lasting:
         # absolute(), not resolve(): a package manager's symlink keeps working after upgrades, its target may not.
         return str(Path(lasting).absolute()), ""
@@ -91,6 +91,16 @@ def find_executable() -> tuple[str | None, str]:
         return None, (f"{NAME} is running from a temporary uvx environment; install it for good with: "
                       f"{INSTALL_COMMAND}")
     return None, f"the {NAME} command is not on PATH; install it with: {INSTALL_COMMAND}"
+
+
+def _on_path() -> list[str]:
+    """Every folder on PATH, not the first match: uvx and npx put their own short-lived copy in front of an installed one."""
+    return [exe for folder in os.environ.get("PATH", "").split(os.pathsep) for exe in [which(NAME, path=folder)] if exe]
+
+
+def lasting_command(found: list[str] | None = None) -> str | None:
+    """The command a new request in this terminal would find, unless it is a short-lived one."""
+    return next((exe for exe in (_on_path() if found is None else found) if not _temporary(exe)), None)
 
 
 def _temporary(exe: str) -> bool:
@@ -480,9 +490,20 @@ def _apply(steps: list[tuple]) -> list[dict]:
     return changes
 
 
+def connected(changes: list[dict]) -> list[str]:
+    """The AI tools that these changes left connected."""
+    return list(dict.fromkeys(c["tool"] for c in changes if c["status"] in WORKS))
+
+
 def report_lines(changes: list[dict]) -> list[str]:
+    """What connect did: one line for each AI tool, and in full whatever did not go as planned."""
     lines = []
+    for tool in connected(changes):
+        new = any(c["tool"] == tool and c["status"] == "added" for c in changes)
+        lines.append(f"{tool}: {'connected' if new else 'connected already'}")
     for change in changes:
+        if change["status"] in WORKS and not change.get("reason") and not change.get("paste"):
+            continue
         kind = {"hook": "recall hook", "error": "error"}.get(change["kind"], "MCP server")
         lines.append(f"{change['tool']} ({kind}): {change['status']}" + (f", {change['reason']}" if change.get("reason") else ""))
         if change.get("paste"):
