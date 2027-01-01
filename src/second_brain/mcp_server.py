@@ -39,6 +39,7 @@ def add_tools(server, memory, folder: str = "") -> None:
 
     folder: where the server runs, which over stdio is as a rule the project the AI tool works in; reading falls back on it."""
     import anyio
+    from mcp.types import ToolAnnotations
 
     from .files import network_path
     from .project import trusted
@@ -63,26 +64,29 @@ def add_tools(server, memory, folder: str = "") -> None:
         # SQLite and file I/O block; off the event loop, so one slow call never stalls another client
         return await anyio.to_thread.run_sync(partial(fn, *args, **kw))
 
-    @server.tool()
+    reads = server.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+    saves = server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
+
+    @reads
     async def memory_search(query: str, project_dir: str = "", limit: int = 10, type: str = "") -> dict:
-        """Search saved notes when past work may matter. project_dir: your absolute working folder, for its notes and global ones. Read hits with memory_get."""
+        """Find saved notes when past work may matter, best match first, from this project and global ones. query: words the note would use. project_dir: your absolute working folder. type: only this label. Read hits with memory_get."""
         return {"notice": NOTICE, **await run(lambda: memory.search(query, place(project_dir), limit, type or None))}
 
-    @server.tool()
+    @reads
     async def memory_get(id: str, project_dir: str = "") -> dict:
-        """Full text of a note by id, with the same project_dir."""
+        """Read one note in full, and which notes it links to. id: from memory_search or memory_recent, with the same project_dir."""
         return {"notice": NOTICE, **await run(lambda: memory.get(id, place(project_dir)))}
 
-    @server.tool()
+    @reads
     async def memory_recent(project_dir: str = "", limit: int = 10) -> dict:
-        """Latest notes for project_dir and global."""
+        """List the newest notes, of this project and global ones together, such as to pick up earlier work. limit: how many in all. For a topic, use memory_search."""
         return {"notice": NOTICE, **await run(lambda: memory.recent(place(project_dir), limit))}
 
-    @server.tool()
+    @saves
     async def memory_write(title: str, body: str, project_dir: str = "", global_note: bool = False, type: str = "",
                            supersedes: tuple[str, ...] = (), tags: tuple[str, ...] = (), description: str = "",
                            team: bool = False) -> dict:
-        """Save a Markdown note when asked to, or when a decision is worth keeping. Pass project_dir, or global_note=true for every project. description: one line on its purpose. [[title]] in body links a note. team=true: the project's shared notes, for the user to commit. No passwords or keys. To correct a note, write one with its id in supersedes."""
+        """Save a new Markdown note when asked to, or when a decision is worth keeping. Pass project_dir, or global_note=true for every project. description: one line on its purpose. type: your label, such as decision. tags: extra search words. [[title]] in body links a note. team=true: the project's shared notes, for the user to commit. To correct a note, put its id in supersedes; none is overwritten. A near copy is not saved, but named. No passwords or keys."""
         if project_dir:
             place(project_dir)
         out = await run(memory.write, title, body, project_dir=project_dir or None, global_note=global_note,
@@ -90,11 +94,21 @@ def add_tools(server, memory, folder: str = "") -> None:
                         description=description or None, team=team)
         return out if out.get("saved", True) else {"notice": NOTICE, **out}   # it names a note that is there already
 
-    @server.tool()
+    @reads
     async def memory_status(project_dir: str = "") -> dict:
-        """Note counts, disk space, backups."""
+        """Check that saving works when something seems wrong: note counts, disk space, backup problems. Not for finding notes."""
         # index_warnings may name files a cloned repository chose
         return {"notice": NOTICE, **await run(lambda: memory.status(place(project_dir)))}
+
+    without_titles(server)
+
+
+def without_titles(server) -> None:
+    """Leave out the titles that are made from each argument's name, such as "Project Dir" for project_dir. They tell an
+    AI nothing, and every session pays for them."""
+    for tool in server._tool_manager.list_tools():
+        for part in (tool.parameters, *tool.parameters.get("properties", {}).values()):
+            part.pop("title", None)
 
 
 def open_memory(hold: bool):

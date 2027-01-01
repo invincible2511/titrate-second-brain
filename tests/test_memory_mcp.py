@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-from second_brain import cli, doctor
+from second_brain import cli, doctor, mcp_server
 from second_brain.api import ServerMemory
 from second_brain.store import LockedError, Store
 
@@ -538,3 +538,13 @@ def test_the_backup_command_waits_its_turn_behind_another_backup(make_cfg, capsy
         assert cli.main(["backup"]) == 1
     assert "another process is backing up" in capsys.readouterr().err
     assert cli.main(["backup"]) == 0
+
+
+def test_tools_say_what_they_do_and_carry_no_generated_titles():
+    """Every session pays for the definitions, and clients decide by the hints what may run without asking."""
+    tools = {t.name: t for t in asyncio.run(mcp_server.build_server(memory=object()).list_tools())}
+    for name, tool in tools.items():
+        schema = tool.inputSchema
+        assert "title" not in schema and not any("title" in part for part in schema["properties"].values()), name
+        assert tool.annotations.readOnlyHint is (name != "memory_write") and not tool.annotations.destructiveHint
+    assert set(tools["memory_write"].inputSchema["required"]) == {"title", "body"}   # an argument may be called title

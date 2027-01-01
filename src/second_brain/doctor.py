@@ -27,7 +27,8 @@ def mcp_tokens() -> int | None:
         tools = asyncio.run(server.list_tools())
     except Exception:   # reported rather than failing
         return None
-    return tokens(json.dumps([t.model_dump(exclude_none=True) for t in tools]) + (server.instructions or ""))
+    given = {"name", "description", "inputSchema"}   # the rest is for the program around the AI, not for the AI
+    return tokens(json.dumps([t.model_dump(include=given, exclude_none=True) for t in tools]) + (server.instructions or ""))
 
 
 def tokens(text: str) -> int:
