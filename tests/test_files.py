@@ -54,3 +54,25 @@ def test_write_atomic_keeps_line_endings_and_creates_private_files_private(tmp_p
         assert path.stat().st_mode & 0o777 == 0o644   # an existing file's mode is the user's to change
     finally:
         os.umask(old)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows has endings to try")
+def test_a_long_path_is_listed_once_and_again_when_it_changed(tmp_path, monkeypatch):
+    listed, real = [], os.listdir
+    monkeypatch.setattr(files.os, "listdir", lambda folder: listed.append(folder) or real(folder))
+    monkeypatch.setenv("PATH", os.pathsep.join([str(tmp_path / "gone"), str(tmp_path)]))
+    monkeypatch.setenv("PATHEXT", ".COM;.EXE")
+    assert files.which("claude") is files.which("codex") is None and listed == [str(tmp_path)]
+    (tmp_path / "Claude.EXE").write_text("x", encoding="utf-8")
+    os.utime(tmp_path, ns=(1, 1))
+    assert files.which("claude") and len(listed) == 2
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows has endings to try")
+def test_a_folder_that_cannot_be_listed_is_still_searched(tmp_path, monkeypatch):
+    def refuse(folder):
+        raise PermissionError(folder)
+
+    (tmp_path / "claude.exe").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(files.os, "listdir", refuse)
+    assert files.which("claude", path=str(tmp_path))

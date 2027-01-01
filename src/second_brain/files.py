@@ -40,11 +40,29 @@ def which(name: str, path: str | None = None) -> str | None:
     for folder in (os.environ.get("PATH", "") if path is None else path).split(os.pathsep):
         folder = folder.strip('"')
         if os.path.isabs(folder):
+            here = _names(folder) if len(endings) > 1 else None
             for ending in endings:
                 full = os.path.join(folder, name + ending)
-                if os.path.isfile(full) and os.access(full, os.X_OK):
+                if (here is None or (name + ending).lower() in here) and os.path.isfile(full) and os.access(full, os.X_OK):
                     return full
     return None
+
+
+_listed: dict[str, tuple[int, set[str]]] = {}
+
+
+def _names(folder: str) -> set[str] | None:
+    """What a folder on PATH holds, in lower case, or None when only asking for each file can tell. Windows needs a
+    check for every ending, on a long PATH thousands of them, so each folder is listed once, and again when it changed."""
+    try:
+        changed = os.stat(folder).st_mtime_ns
+        if folder not in _listed or _listed[folder][0] != changed:
+            _listed[folder] = changed, {name.lower() for name in os.listdir(folder)}
+        return _listed[folder][1]
+    except PermissionError:
+        return None
+    except OSError:
+        return set()
 
 
 def network_path(path: Path | str) -> bool:
