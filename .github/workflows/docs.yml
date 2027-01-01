@@ -43,6 +43,8 @@ jobs:
         working-directory: web
         env:
           ASTRO_TELEMETRY_DISABLED: "1"
+          # Without it GitHub counts the question for the latest release against the shared address of the runner.
+          GITHUB_TOKEN: ${{ github.token }}
         run: npm ci && npm run build
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
