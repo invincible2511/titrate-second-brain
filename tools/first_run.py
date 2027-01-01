@@ -244,7 +244,7 @@ def main() -> int:
                 said = talk("second-brain meaning on --yes", limit=240)
             check("Search by meaning is on for 2 notes" in said, "second-brain meaning on downloads the model and reads the notes")
             found = ask_server(command, "tools/call", name="memory_search", arguments={"query": FAR_REQUEST})
-            check("automobile" in json.dumps(found), "an AI tool finds a note by its meaning")
+            check("automobile" in json.dumps(found), f"an AI tool finds a note by its meaning ({json.dumps(found)[:300]})")
 
     if not args.package and not folders:
         said = talk("second-brain update --yes", limit=120)

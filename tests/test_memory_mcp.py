@@ -6,6 +6,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -548,3 +549,33 @@ def test_tools_say_what_they_do_and_carry_no_generated_titles():
         assert "title" not in schema and not any("title" in part for part in schema["properties"].values()), name
         assert tool.annotations.readOnlyHint is (name != "memory_write") and not tool.annotations.destructiveHint
     assert set(tools["memory_write"].inputSchema["required"]) == {"title", "body"}   # an argument may be called title
+
+
+def test_a_library_can_be_loaded_while_the_server_waits_for_a_message():
+    # lseek asks Windows about the standard input, as libraries do when they are loaded
+    code = """
+import os, sys, threading, time
+from second_brain import mcp_server
+mcp_server._own_input()
+waiting = threading.Thread(target=lambda: print(sys.stdin.buffer.readline(), flush=True))
+waiting.start()
+time.sleep(0.5)
+try:
+    os.lseek(0, 0, os.SEEK_CUR)
+except OSError:
+    pass
+print("free", flush=True)
+waiting.join()
+"""
+    process = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    stop = threading.Timer(20, process.kill)   # without the copy it would wait for ever
+    stop.start()
+    try:
+        assert process.stdout.readline() == "free\n"
+        process.stdin.write("a message\n")
+        process.stdin.flush()
+        assert "a message" in process.stdout.readline()
+    finally:
+        stop.cancel()
+        process.kill()
+        process.communicate()

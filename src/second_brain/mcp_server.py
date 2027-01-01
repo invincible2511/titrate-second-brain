@@ -132,6 +132,16 @@ def _exit_cleanly(*_) -> None:
     raise SystemExit(0)
 
 
+def _own_input() -> None:
+    """Read messages from a copy of the standard input, and leave an empty one in its place. While a thread waits for the next
+    message, Windows holds up everyone who asks about that input, and libraries do so when they are loaded: a search by
+    meaning then hung until the AI tool sent something else."""
+    messages, nothing = os.dup(0), os.open(os.devnull, os.O_RDONLY)
+    os.dup2(nothing, 0)
+    os.close(nothing)
+    sys.stdin = open(messages, encoding="utf-8", errors="replace")
+
+
 def main(address: tuple[str, int] | None = None) -> int:
     """Serve over stdio, or over streamable HTTP at /mcp when address (from cli.parse_address) is given."""
     try:
@@ -145,6 +155,8 @@ def main(address: tuple[str, int] | None = None) -> int:
             server = build_server(memory, folder=os.getcwd())
             if memory is not None:
                 memory.start()
+            if sys.platform == "win32":
+                _own_input()
             server.run()
             return 0
         import signal
